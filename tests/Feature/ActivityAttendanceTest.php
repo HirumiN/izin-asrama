@@ -2,12 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Models\User;
-use App\Models\Student;
 use App\Models\Activity;
 use App\Models\ActivityAttendance;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ActivityAttendanceTest extends TestCase
@@ -17,7 +16,7 @@ class ActivityAttendanceTest extends TestCase
     public function test_admin_can_view_activities_list()
     {
         $admin = User::factory()->create(['role' => 'pengelola']);
-        
+
         $response = $this->actingAs($admin)->get(route('admin.activities.index'));
 
         $response->assertStatus(200);
@@ -27,7 +26,7 @@ class ActivityAttendanceTest extends TestCase
     public function test_admin_can_create_new_activity()
     {
         $admin = User::factory()->create(['role' => 'pengelola']);
-        
+
         $response = $this->actingAs($admin)->post(route('admin.activities.store'), [
             'name' => 'Apel Malam Minggu',
             'date' => today()->format('Y-m-d'),
@@ -38,7 +37,7 @@ class ActivityAttendanceTest extends TestCase
 
         $response->assertRedirect(route('admin.activities.index'));
         $response->assertSessionHas('success');
-        
+
         $this->assertDatabaseHas('activities', [
             'name' => 'Apel Malam Minggu',
             'date' => today()->format('Y-m-d 00:00:00'),
@@ -95,7 +94,7 @@ class ActivityAttendanceTest extends TestCase
         // Dipastikan tidak ada data absensi yang tersimpan dari aksi admin
         $this->assertDatabaseMissing('activity_attendances', [
             'activity_id' => $activity->id,
-            'student_id'  => $student1->id,
+            'student_id' => $student1->id,
         ]);
     }
 

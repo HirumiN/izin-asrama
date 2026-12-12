@@ -21,7 +21,7 @@ class PublicInfoController extends Controller
                 'nim' => 'required|string|alpha_num|max:50',
             ], [
                 'nim.alpha_num' => 'NIM hanya boleh mengandung huruf dan angka.',
-                'nim.max'       => 'NIM tidak boleh lebih dari 50 karakter.',
+                'nim.max' => 'NIM tidak boleh lebih dari 50 karakter.',
             ]);
 
             $student = Student::with('user')->where('nim', $request->nim)->first();
@@ -51,14 +51,14 @@ class PublicInfoController extends Controller
     {
         $parts = explode(' ', trim($name));
         if (count($parts) === 1) {
-            return substr($parts[0], 0, 3) . str_repeat('*', max(1, strlen($parts[0]) - 3));
+            return substr($parts[0], 0, 3).str_repeat('*', max(1, strlen($parts[0]) - 3));
         }
 
-        $masked = $parts[0] . ' ' . substr($parts[1], 0, 1) . str_repeat('*', max(1, strlen($parts[1]) - 1));
+        $masked = $parts[0].' '.substr($parts[1], 0, 1).str_repeat('*', max(1, strlen($parts[1]) - 1));
         for ($i = 2; $i < count($parts); $i++) {
-            $masked .= ' ' . str_repeat('*', strlen($parts[$i]));
+            $masked .= ' '.str_repeat('*', strlen($parts[$i]));
         }
-        
+
         return $masked;
     }
 }

@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Models\User;
-use App\Models\Student;
 use App\Models\Permit;
+use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -17,7 +17,17 @@ class StudentReturnTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Storage::fake('public');
+        Storage::fake(config('asrama.return_photo.disk', 'local'));
+    }
+
+    /**
+     * Data URI PNG 1x1 yang valid agar lolos validasi header gambar.
+     */
+    private function validPhotoDataUri(): string
+    {
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+
+        return 'data:image/png;base64,'.base64_encode($png);
     }
 
     public function test_student_can_report_return_on_time()
@@ -34,7 +44,7 @@ class StudentReturnTest extends TestCase
             'status' => 'approved',
         ]);
 
-        $base64Photo = 'data:image/jpeg;base64,' . base64_encode('fake image content');
+        $base64Photo = $this->validPhotoDataUri();
 
         $response = $this->actingAs($studentUser)->post(route('student.permits.return', $permit), [
             'return_photo' => $base64Photo,
@@ -48,8 +58,8 @@ class StudentReturnTest extends TestCase
         $this->assertEquals('returned_on_time', $permit->status);
         $this->assertNotNull($permit->return_photo);
         $this->assertEquals('Lat: -8.096776, Lng: 112.179115', $permit->return_location);
-        /** @var \Illuminate\Filesystem\FilesystemAdapter $disk */
-        $disk = Storage::disk('public');
+        /** @var FilesystemAdapter $disk */
+        $disk = Storage::disk(config('asrama.return_photo.disk', 'local'));
         $disk->assertExists($permit->return_photo);
     }
 
@@ -69,7 +79,7 @@ class StudentReturnTest extends TestCase
             'status' => 'approved',
         ]);
 
-        $base64Photo = 'data:image/jpeg;base64,' . base64_encode('fake image content');
+        $base64Photo = $this->validPhotoDataUri();
 
         $response = $this->actingAs($studentUser)->post(route('student.permits.return', $permit), [
             'return_photo' => $base64Photo,
@@ -102,7 +112,7 @@ class StudentReturnTest extends TestCase
             'status' => 'approved',
         ]);
 
-        $base64Photo = 'data:image/jpeg;base64,' . base64_encode('fake image content');
+        $base64Photo = $this->validPhotoDataUri();
 
         $this->actingAs($studentUser)->post(route('student.permits.return', $permit), [
             'return_photo' => $base64Photo,
@@ -173,7 +183,7 @@ class StudentReturnTest extends TestCase
             'status' => 'approved',
         ]);
 
-        $base64Photo = 'data:image/jpeg;base64,' . base64_encode('fake image content');
+        $base64Photo = $this->validPhotoDataUri();
 
         $response = $this->actingAs($studentUser2)->post(route('student.permits.return', $permit), [
             'return_photo' => $base64Photo,
@@ -283,7 +293,7 @@ class StudentReturnTest extends TestCase
                 'status' => 'approved',
                 'destination' => 'Apotek',
                 'admin_note' => 'Bawa struk pembelian obat.',
-            ]
+            ],
         ]);
     }
 
@@ -301,7 +311,7 @@ class StudentReturnTest extends TestCase
             'status' => 'approved',
         ]);
 
-        $base64Photo = 'data:image/jpeg;base64,' . base64_encode('fake image content');
+        $base64Photo = $this->validPhotoDataUri();
 
         // Koordinat Jakarta (-6.200000, 106.816666) berada jauh di luar radius 200m dari PRODITA Blitar
         $response = $this->actingAs($studentUser)->post(route('student.permits.return', $permit), [
@@ -314,5 +324,64 @@ class StudentReturnTest extends TestCase
 
         $permit->refresh();
         $this->assertEquals('approved', $permit->status); // Status tetap approved, tidak berubah
+    }
+
+    public function test_student_cannot_report_return_with_invalid_photo()
+    {
+        $studentUser = User::factory()->create(['role' => 'mahasiswa']);
+        $student = $studentUser->student()->create(['nim' => 'NIM010', 'dorm_room' => 'A-106']);
+
+        $permit = Permit::create([
+            'student_id' => $student->id,
+            'type' => 'pesiar',
+            'destination' => 'Toko Buku',
+            'start_time' => Carbon::now()->subHours(2),
+            'end_time' => Carbon::now()->addHours(2),
+            'status' => 'approved',
+        ]);
+
+        $response = $this->actingAs($studentUser)->post(route('student.permits.return', $permit), [
+            'return_photo' => 'data:image/jpeg;base64,'.base64_encode('bukan gambar'),
+            'return_location' => 'Lat: -8.096776, Lng: 112.179115',
+        ]);
+
+        $response->assertSessionHas('error');
+        $this->assertEquals('approved', $permit->refresh()->status);
+        $this->assertNull($permit->return_photo);
+    }
+
+    public function test_bermalam_biasa_return_time_is_calculated_at_approval()
+    {
+        Carbon::setTestNow(Carbon::parse('2026-09-08 10:00:00')); // Selasa
+
+        $adminUser = User::factory()->create(['role' => 'pengelola']);
+        $studentUser = User::factory()->create(['role' => 'mahasiswa']);
+        $student = $studentUser->student()->create(['nim' => 'NIM011', 'dorm_room' => 'A-107']);
+
+        $permit = Permit::create([
+            'student_id' => $student->id,
+            'type' => 'bermalam_biasa',
+            'destination' => 'Rumah',
+            'reason' => 'Acara keluarga',
+            'start_time' => Carbon::parse('2026-09-04 16:00:00'), // Jumat
+            'status' => 'pending',
+        ]);
+
+        $response = $this->actingAs($adminUser)->post(route('admin.permits.approve', $permit));
+
+        $response->assertRedirect(route('admin.dashboard'));
+
+        $permit->refresh();
+        $this->assertEquals('approved', $permit->status);
+        // Karena approval baru dilakukan Selasa (setelah Senin), batas kembali digeser ke Senin berikutnya.
+        $this->assertEquals('2026-09-14 06:30:00', $permit->end_time->format('Y-m-d H:i:s'));
+        $this->assertTrue($permit->end_time->greaterThan(Carbon::now()));
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
     }
 }

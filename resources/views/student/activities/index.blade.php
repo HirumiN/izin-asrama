@@ -53,7 +53,7 @@
                         $attendance = $todayAttendances->get($activity->id);
                     @endphp
 
-                    <div class="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 {{ $attendance ? 'bg-emerald-50/50' : ($isOpen ? 'bg-blue-50/40' : '') }}">
+                    <div id="activity-{{ $activity->id }}" class="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 {{ $attendance ? 'bg-emerald-50/50' : ($isOpen ? 'bg-blue-50/40' : '') }}">
                         <!-- Kiri: Info -->
                         <div class="flex-1 min-w-0">
                             <div class="flex flex-wrap items-center gap-2 mb-1">

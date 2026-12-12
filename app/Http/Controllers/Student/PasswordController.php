@@ -35,7 +35,7 @@ class PasswordController extends Controller
         ]);
 
         // Cek kecocokan password saat ini
-        if (!Hash::check($request->current_password, $user->password)) {
+        if (! Hash::check($request->current_password, $user->password)) {
             return back()->withErrors(['current_password' => 'Kata sandi saat ini salah.']);
         }
 

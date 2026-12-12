@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Student;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -14,6 +15,7 @@ class AuthController extends Controller
                 ? redirect()->route('admin.dashboard')
                 : redirect()->route('student.dashboard');
         }
+
         return view('auth.login');
     }
 
@@ -32,7 +34,7 @@ class AuthController extends Controller
             $credentials = ['email' => $login, 'password' => $password];
             $attempt = Auth::attempt($credentials, $remember);
         } else {
-            $student = \App\Models\Student::with('user')->where('nim', $login)->first();
+            $student = Student::with('user')->where('nim', $login)->first();
             if ($student && $student->user) {
                 $credentials = ['email' => $student->user->email, 'password' => $password];
                 $attempt = Auth::attempt($credentials, $remember);

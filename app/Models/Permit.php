@@ -2,9 +2,10 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-
+use Carbon\Carbon;
+use Carbon\Constants\UnitValue;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
@@ -21,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'action_at',
     'return_photo',
     'return_location',
-    'admin_note'
+    'admin_note',
 ])]
 class Permit extends Model
 {
@@ -43,5 +44,24 @@ class Permit extends Model
     public function actionBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'action_by');
+    }
+
+    /**
+     * Perkiraan batas kembali yang ditampilkan sebelum izin disetujui.
+     * Nilai final tetap dihitung ulang saat pengelola menyetujui izin.
+     */
+    public function plannedEndTime(): ?Carbon
+    {
+        if ($this->end_time) {
+            return $this->end_time;
+        }
+
+        if ($this->type === 'bermalam_biasa' && $this->start_time) {
+            return $this->start_time->copy()
+                ->next(UnitValue::MONDAY)
+                ->setTimeFromTimeString(config('asrama.bermalam.return_time', '06:30'));
+        }
+
+        return null;
     }
 }

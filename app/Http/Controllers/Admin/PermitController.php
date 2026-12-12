@@ -2,20 +2,20 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exports\PermitsExport;
 use App\Http\Controllers\Controller;
 use App\Models\Permit;
-use App\Exports\PermitsExport;
-use Maatwebsite\Excel\Facades\Excel;
 use Carbon\Carbon;
+use Carbon\Constants\UnitValue;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Maatwebsite\Excel\Excel as ExcelFormat;
+use Maatwebsite\Excel\Facades\Excel;
 
 class PermitController extends Controller
 {
-    // Jam maksimal kepulangan izin pesiar (Default: 22:00 WIB)
-    public const PESIAR_MAX_HOUR = 22;
-    public const PESIAR_MAX_MINUTE = 0;
-
     public function index(Request $request)
     {
         // Pengajuan Masuk (Pending) - dipisah per jenis izin
@@ -58,9 +58,9 @@ class PermitController extends Controller
 
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->whereHas('student', fn($q) => $q
+            $query->whereHas('student', fn ($q) => $q
                 ->where('nim', 'like', "%{$search}%")
-                ->orWhereHas('user', fn($uq) => $uq
+                ->orWhereHas('user', fn ($uq) => $uq
                     ->where('name', 'like', "%{$search}%")
                 )
             );
@@ -92,27 +92,47 @@ class PermitController extends Controller
 
     public function approve(Request $request, Permit $permit)
     {
-        if ($permit->status !== 'pending') {
+        $approved = DB::transaction(function () use ($request, $permit) {
+            $lockedPermit = Permit::whereKey($permit->getKey())->lockForUpdate()->first();
+
+            if (! $lockedPermit || $lockedPermit->status !== 'pending') {
+                return false;
+            }
+
+            $this->applyPermitDecision(
+                $lockedPermit,
+                'approved',
+                $request->input('admin_note'),
+                $request->input('custom_return_time') ?: $request->input('custom_return_date')
+            );
+
+            return true;
+        });
+
+        if (! $approved) {
             return back()->with('error', 'Status pengajuan tidak valid untuk disetujui.');
         }
-
-        $this->applyPermitDecision(
-            $permit, 
-            'approved', 
-            $request->input('admin_note'),
-            $request->input('custom_return_time')
-        );
 
         return redirect()->route('admin.dashboard')->with('success', 'Pengajuan izin berhasil disetujui.');
     }
 
     public function reject(Request $request, Permit $permit)
     {
-        if ($permit->status !== 'pending') {
+        $rejected = DB::transaction(function () use ($request, $permit) {
+            $lockedPermit = Permit::whereKey($permit->getKey())->lockForUpdate()->first();
+
+            if (! $lockedPermit || $lockedPermit->status !== 'pending') {
+                return false;
+            }
+
+            $this->applyPermitDecision($lockedPermit, 'rejected', $request->input('admin_note'));
+
+            return true;
+        });
+
+        if (! $rejected) {
             return back()->with('error', 'Status pengajuan tidak valid untuk ditolak.');
         }
-
-        $this->applyPermitDecision($permit, 'rejected', $request->input('admin_note'));
 
         return redirect()->route('admin.dashboard')->with('success', 'Pengajuan izin telah ditolak.');
     }
@@ -120,86 +140,120 @@ class PermitController extends Controller
     public function bulkAction(Request $request)
     {
         $request->validate([
-            'permit_ids'   => 'required|array',
+            'permit_ids' => 'required|array',
             'permit_ids.*' => 'exists:permits,id',
-            'action'       => 'required|in:approve,reject,delete',
+            'action' => 'required|in:approve,reject,delete',
         ], [
             'permit_ids.required' => 'Pilihlah minimal satu pengajuan izin.',
-            'action.required'     => 'Pilihlah aksi masal yang ingin dilakukan.',
+            'action.required' => 'Pilihlah aksi masal yang ingin dilakukan.',
         ]);
 
         $action = $request->action;
 
-        if ($action === 'delete') {
-            $count = Permit::whereIn('id', $request->permit_ids)->delete();
-            return redirect()->route('admin.dashboard')->with('success', "Berhasil menghapus {$count} data izin.");
-        }
+        $count = DB::transaction(function () use ($request, $action) {
+            if ($action === 'delete') {
+                return Permit::whereIn('id', $request->permit_ids)->delete();
+            }
 
-        $newStatus = $action === 'approve' ? 'approved' : 'rejected';
-        $count = 0;
+            $newStatus = $action === 'approve' ? 'approved' : 'rejected';
 
-        // FIX N+1: Ambil semua permit sekaligus dengan whereIn, bukan find() per ID
-        $permits = Permit::whereIn('id', $request->permit_ids)
-            ->where('status', 'pending')
-            ->get();
+            // Kunci baris yang akan diproses agar dua pengelola tidak memproses izin yang sama.
+            $permits = Permit::whereIn('id', $request->permit_ids)
+                ->where('status', 'pending')
+                ->lockForUpdate()
+                ->get();
 
-        foreach ($permits as $permit) {
-            $this->applyPermitDecision(
-                $permit, 
-                $newStatus, 
-                null, 
-                $request->input('custom_return_time')
-            );
-            $count++;
-        }
+            foreach ($permits as $permit) {
+                $this->applyPermitDecision(
+                    $permit,
+                    $newStatus,
+                    null,
+                    $request->input('custom_return_time') ?: $request->input('custom_return_date')
+                );
+            }
 
-        $message = $action === 'approve'
-            ? "Berhasil menyetujui {$count} pengajuan izin."
-            : "Berhasil menolak {$count} pengajuan izin.";
+            return $permits->count();
+        });
+
+        $message = match ($action) {
+            'delete' => "Berhasil menghapus {$count} data izin.",
+            'approve' => "Berhasil menyetujui {$count} pengajuan izin.",
+            default => "Berhasil menolak {$count} pengajuan izin.",
+        };
 
         return redirect()->route('admin.dashboard')->with('success', $message);
     }
 
     public function markReturned(Permit $permit)
     {
-        if ($permit->status !== 'approved') {
+        $result = DB::transaction(function () use ($permit) {
+            $lockedPermit = Permit::whereKey($permit->getKey())->lockForUpdate()->first();
+
+            if (! $lockedPermit || $lockedPermit->status !== 'approved') {
+                return null;
+            }
+
+            $now = Carbon::now();
+            $endTime = Carbon::parse($lockedPermit->end_time);
+            $isLate = $now->greaterThan($endTime);
+
+            $lockedPermit->actual_return_time = $now;
+            $lockedPermit->status = $isLate ? 'returned_late' : 'returned_on_time';
+            $lockedPermit->lateness_duration = $isLate ? (int) $endTime->diffInMinutes($now) : 0;
+            $lockedPermit->save();
+
+            if ($isLate) {
+                $student = $lockedPermit->student()->lockForUpdate()->first();
+
+                if ($student) {
+                    $student->is_suspended = true;
+                    $student->suspended_at = $now;
+                    $student->save();
+                }
+            }
+
+            return [
+                'late' => $isLate,
+                'minutes' => $lockedPermit->lateness_duration,
+            ];
+        });
+
+        if ($result === null) {
             return back()->with('error', 'Mahasiswa tidak sedang dalam status izin keluar.');
         }
 
-        $now = Carbon::now();
-        $endTime = Carbon::parse($permit->end_time);
-        $isLate = $now->greaterThan($endTime);
-
-        $permit->actual_return_time = $now;
-        $permit->status = $isLate ? 'returned_late' : 'returned_on_time';
-        $permit->lateness_duration = $isLate ? (int) $endTime->diffInMinutes($now) : 0;
-        $permit->save();
-
-        if ($isLate) {
-            $student = $permit->student;
-            $student->is_suspended = true;
-            $student->suspended_at = $now;
-            $student->save();
-        }
-
-        $message = $isLate
-            ? "Lapor kembali berhasil. Mahasiswa terlambat selama {$permit->lateness_duration} menit dan telah ditangguhkan."
-            : "Lapor kembali berhasil. Mahasiswa kembali tepat waktu.";
+        $message = $result['late']
+            ? "Lapor kembali berhasil. Mahasiswa terlambat selama {$result['minutes']} menit dan telah ditangguhkan."
+            : 'Lapor kembali berhasil. Mahasiswa kembali tepat waktu.';
 
         return redirect()->route('admin.dashboard')->with('success', $message);
     }
 
+    /**
+     * Menyajikan foto bukti kepulangan dari disk privat khusus pengelola.
+     */
+    public function returnPhoto(Permit $permit)
+    {
+        abort_unless($permit->return_photo, 404);
+
+        $disk = Storage::disk(config('asrama.return_photo.disk', 'local'));
+
+        abort_unless($disk->exists($permit->return_photo), 404);
+
+        return $disk->response($permit->return_photo);
+    }
+
     public function exportCsv(Request $request)
     {
-        $filename = 'riwayat_izin_' . now()->format('Y-m-d_H-i-s') . '.csv';
-        $csvData = Excel::raw(new PermitsExport($request), \Maatwebsite\Excel\Excel::CSV);
+        $filename = 'riwayat_izin_'.now()->format('Y-m-d_H-i-s').'.csv';
+        $csvData = Excel::raw(new PermitsExport($request), ExcelFormat::CSV);
 
         return response($csvData, 200, [
-            'Content-Type'        => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-            'Cache-Control'       => 'no-cache, no-store, must-revalidate',
-            'Pragma'              => 'no-cache',
-            'Expires'             => '0',
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
         ]);
     }
 
@@ -209,32 +263,89 @@ class PermitController extends Controller
 
     /**
      * Terapkan keputusan (setuju/tolak) pada permit dan simpan ke database.
-     * Untuk status 'approved', batas waktu (end_time) dihitung otomatis atau kustom.
+     * Batas waktu (end_time) selalu dihitung ulang saat persetujuan.
      */
     private function applyPermitDecision(Permit $permit, string $status, ?string $adminNote = null, ?string $customReturnTime = null): void
     {
-        $permit->status     = $status;
-        $permit->action_by  = Auth::id();
-        $permit->action_at  = Carbon::now();
+        $permit->status = $status;
+        $permit->action_by = Auth::id();
+        $permit->action_at = Carbon::now();
         $permit->admin_note = $adminNote;
 
         if ($status === 'approved') {
-            if ($permit->type === 'pesiar') {
-                if ($customReturnTime) {
-                    if (preg_match('/^\d{2}:\d{2}$/', $customReturnTime)) {
-                        [$hour, $minute] = explode(':', $customReturnTime);
-                        $permit->end_time = Carbon::parse($permit->start_time)->setTime((int) $hour, (int) $minute, 0);
-                    } else {
-                        $permit->end_time = Carbon::parse($customReturnTime);
-                    }
-                } else {
-                    $permit->end_time = Carbon::parse($permit->start_time)->setTime(self::PESIAR_MAX_HOUR, self::PESIAR_MAX_MINUTE, 0);
-                }
-            } else {
-                $permit->end_time = Carbon::parse($permit->end_time)->setTime(6, 30, 0);
-            }
+            $permit->end_time = $this->resolveReturnTime($permit, $customReturnTime);
         }
 
         $permit->save();
+    }
+
+    /**
+     * Hitung batas kembali final berdasarkan jenis izin, waktu keluar, dan
+     * (opsional) jam/tanggal kustom dari pengelola.
+     */
+    private function resolveReturnTime(Permit $permit, ?string $customReturnTime): Carbon
+    {
+        if ($permit->type === 'pesiar') {
+            if ($customReturnTime) {
+                return $this->parseCustomReturnTime($customReturnTime, $permit->start_time->copy());
+            }
+
+            return $permit->start_time->copy()
+                ->setTimeFromTimeString(config('asrama.pesiar.max_return_time', '22:00'));
+        }
+
+        if ($customReturnTime) {
+            $base = $permit->end_time?->copy() ?? $permit->start_time->copy()->addDay();
+
+            return $this->parseCustomReturnTime($customReturnTime, $base);
+        }
+
+        $returnTime = config('asrama.bermalam.return_time', '06:30');
+
+        if ($permit->type === 'bermalam_biasa') {
+            $end = $permit->start_time->copy()
+                ->next(UnitValue::MONDAY)
+                ->setTimeFromTimeString($returnTime);
+
+            // Jika pengelola baru menyetujui setelah Senin yang dimaksud,
+            // jangan langsung menandai mahasiswa terlambat.
+            if ($end->lessThanOrEqualTo(Carbon::now())) {
+                $end = Carbon::now()->next(UnitValue::MONDAY)->setTimeFromTimeString($returnTime);
+            }
+
+            return $end;
+        }
+
+        $base = $permit->end_time?->copy() ?? $permit->start_time->copy()->addDay();
+
+        return $base->setTimeFromTimeString($returnTime);
+    }
+
+    /**
+     * Mendukung input kustom berupa jam (HH:MM), tanggal (YYYY-MM-DD),
+     * atau tanggal+waktu lengkap.
+     */
+    private function parseCustomReturnTime(string $value, Carbon $fallback): Carbon
+    {
+        $value = trim($value);
+
+        if ($value === '') {
+            return $fallback;
+        }
+
+        if (preg_match('/^\d{2}:\d{2}$/', $value)) {
+            return $fallback->copy()->setTimeFromTimeString($value);
+        }
+
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return Carbon::parse($value)
+                ->setTimeFromTimeString(config('asrama.bermalam.return_time', '06:30'));
+        }
+
+        try {
+            return Carbon::parse($value);
+        } catch (\Throwable) {
+            return $fallback;
+        }
     }
 }

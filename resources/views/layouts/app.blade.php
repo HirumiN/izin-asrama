@@ -64,6 +64,11 @@
 <body class="antialiased selection:bg-blue-600 selection:text-white flex flex-col min-h-screen">
 
     @auth
+    @php
+        $unreadNotificationCount = Auth::user()->role === 'mahasiswa'
+            ? Auth::user()->unreadNotifications()->count()
+            : 0;
+    @endphp
     <!-- Layout dengan Sidebar untuk User Terautentikasi -->
     <div class="flex flex-col md:flex-row min-h-screen">
         
@@ -151,6 +156,19 @@
                         Dashboard
                     </a>
 
+                    <a href="{{ route('student.notifications.index') }}"
+                       class="flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl transition duration-150 {{ Route::is('student.notifications.*') ? 'bg-blue-600 text-white shadow-sm glow-blue' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50' }}">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" />
+                        </svg>
+                        <span class="flex-1">Notifikasi</span>
+                        @if($unreadNotificationCount > 0)
+                            <span class="min-w-[20px] h-5 px-1.5 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                                {{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}
+                            </span>
+                        @endif
+                    </a>
+
                     <a href="{{ route('student.sholat.index') }}" 
                        class="flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl transition duration-150 {{ Route::is('student.sholat.index') ? 'bg-blue-600 text-white shadow-sm glow-blue' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50' }}">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
@@ -212,6 +230,19 @@
                 <!-- Right Side: User Profile / Info -->
                 <div class="flex items-center gap-3">
                     @if(Auth::user()->role === 'mahasiswa' && Auth::user()->student)
+                        <!-- Tautan Notifikasi In-App -->
+                        <a href="{{ route('student.notifications.index') }}" title="Notifikasi"
+                            class="relative p-2 text-slate-400 hover:text-blue-600 focus:outline-none transition-colors duration-150 cursor-pointer">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5.5 h-5.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" />
+                            </svg>
+                            @if($unreadNotificationCount > 0)
+                                <span class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                                    {{ $unreadNotificationCount > 9 ? '9+' : $unreadNotificationCount }}
+                                </span>
+                            @endif
+                        </a>
+
                         <!-- Notification Enable Button -->
                         <button type="button" id="notif-bell-btn" class="p-2 text-slate-400 hover:text-blue-600 focus:outline-none transition-colors duration-150 relative cursor-pointer" onclick="toggleWebNotifications()">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5.5 h-5.5" id="notif-bell-icon">

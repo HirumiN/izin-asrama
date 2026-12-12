@@ -13,10 +13,9 @@ use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Excel;
 
-class ActivityAttendanceExport implements FromCollection, WithHeadings, WithMapping, Responsable
+class ActivityAttendanceExport implements FromCollection, Responsable, WithHeadings, WithMapping
 {
     use Exportable;
-
 
     protected Activity $activity;
 
@@ -25,7 +24,7 @@ class ActivityAttendanceExport implements FromCollection, WithHeadings, WithMapp
         $this->activity = $activity;
         $this->writerType = Excel::CSV;
         $this->headers = ['Content-Type' => 'text/csv; charset=UTF-8'];
-        $this->fileName = $filename ?: 'absensi_' . Str::slug($activity->name) . '_' . now()->format('Y-m-d_H-i-s') . '.csv';
+        $this->fileName = $filename ?: 'absensi_'.Str::slug($activity->name).'_'.now()->format('Y-m-d_H-i-s').'.csv';
     }
 
     public function collection(): Collection
@@ -56,13 +55,13 @@ class ActivityAttendanceExport implements FromCollection, WithHeadings, WithMapp
         $attendance = $this->activity->attendances->where('student_id', $student->id)->first();
 
         $statusLabel = 'Belum Absen / Alpa';
-        $waktuAbsen  = '-';
-        $notes       = '-';
+        $waktuAbsen = '-';
+        $notes = '-';
 
         if ($attendance) {
             $statusLabel = ucfirst($attendance->status);
-            $waktuAbsen  = $attendance->created_at ? $attendance->created_at->format('d/m/Y H:i') : '-';
-            $notes       = $attendance->notes ?? '-';
+            $waktuAbsen = $attendance->created_at ? $attendance->created_at->format('d/m/Y H:i') : '-';
+            $notes = $attendance->notes ?? '-';
         }
 
         return [

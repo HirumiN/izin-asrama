@@ -12,19 +12,18 @@ use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Excel;
 
-class ActivitiesExport implements FromCollection, WithHeadings, WithMapping, Responsable
+class ActivitiesExport implements FromCollection, Responsable, WithHeadings, WithMapping
 {
     use Exportable;
-
 
     protected int $totalStudents;
 
     public function __construct(string $filename = '')
     {
         $this->totalStudents = Student::count();
-        $this->writerType    = Excel::CSV;
-        $this->headers       = ['Content-Type' => 'text/csv; charset=UTF-8'];
-        $this->fileName      = $filename ?: 'daftar_kegiatan_' . now()->format('Y-m-d_H-i-s') . '.csv';
+        $this->writerType = Excel::CSV;
+        $this->headers = ['Content-Type' => 'text/csv; charset=UTF-8'];
+        $this->fileName = $filename ?: 'daftar_kegiatan_'.now()->format('Y-m-d_H-i-s').'.csv';
     }
 
     public function collection(): Collection
@@ -54,8 +53,8 @@ class ActivitiesExport implements FromCollection, WithHeadings, WithMapping, Res
         $attendances = $activity->attendances;
         $hadir = $attendances->where('status', 'hadir')->count();
         $sakit = $attendances->where('status', 'sakit')->count();
-        $izin  = $attendances->where('status', 'izin')->count();
-        $alpa  = $attendances->where('status', 'alpa')->count();
+        $izin = $attendances->where('status', 'izin')->count();
+        $alpa = $attendances->where('status', 'alpa')->count();
 
         // Mahasiswa yang belum tercatat absensinya dihitung sebagai alpa/belum absen
         $belumAbsen = $this->totalStudents - $attendances->count();

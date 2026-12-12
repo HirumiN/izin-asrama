@@ -13,6 +13,7 @@ class ExcelExportTest extends TestCase
     use RefreshDatabase;
 
     protected User $admin;
+
     protected User $studentUser;
 
     protected function setUp(): void

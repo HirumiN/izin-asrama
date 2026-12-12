@@ -2,30 +2,31 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Http\Controllers\Controller;
-use App\Models\User;
-use App\Models\Student;
 use App\Exports\StudentsExport;
-use Maatwebsite\Excel\Facades\Excel;
+use App\Http\Controllers\Controller;
+use App\Models\Student;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Maatwebsite\Excel\Facades\Excel;
 
 class StudentController extends Controller
 {
     public function exportCsv(Request $request)
     {
-        $filename = 'data_mahasiswa_' . now()->format('Y-m-d_H-i-s') . '.csv';
+        $filename = 'data_mahasiswa_'.now()->format('Y-m-d_H-i-s').'.csv';
         $csvData = Excel::raw(new StudentsExport($request), \Maatwebsite\Excel\Excel::CSV);
 
         return response($csvData, 200, [
-            'Content-Type'        => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-            'Cache-Control'       => 'no-cache, no-store, must-revalidate',
-            'Pragma'              => 'no-cache',
-            'Expires'             => '0',
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
         ]);
     }
+
     public function create()
     {
         return view('admin.students.create');
@@ -72,12 +73,12 @@ class StudentController extends Controller
         // Filter pencarian: hanya nama atau NIM
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where(['nim' => $search])
-                  ->orWhere('nim', 'like', "%{$search}%")
-                  ->orWhereHas('user', function($userQ) use ($search) {
-                      $userQ->where('name', 'like', "%{$search}%");
-                  });
+                    ->orWhere('nim', 'like', "%{$search}%")
+                    ->orWhereHas('user', function ($userQ) use ($search) {
+                        $userQ->where('name', 'like', "%{$search}%");
+                    });
             });
         }
 
@@ -94,8 +95,8 @@ class StudentController extends Controller
         // Sorting
         $sort = $request->input('sort', 'terbaru');
         $sortMap = [
-            'az'      => ['join' => true, 'column' => 'name', 'dir' => 'asc'],
-            'za'      => ['join' => true, 'column' => 'name', 'dir' => 'desc'],
+            'az' => ['join' => true, 'column' => 'name', 'dir' => 'asc'],
+            'za' => ['join' => true, 'column' => 'name', 'dir' => 'desc'],
             'terlama' => ['join' => false, 'column' => 'created_at', 'dir' => 'asc'],
             'terbaru' => ['join' => false, 'column' => 'created_at', 'dir' => 'desc'],
         ];
@@ -104,10 +105,10 @@ class StudentController extends Controller
 
         if ($sortConfig['join']) {
             $query->join('users', function ($join) {
-                      $join->on('students.user_id', '=', 'users.id');
-                  })
-                  ->orderByRaw("users.{$sortConfig['column']} {$sortConfig['dir']}")
-                  ->select('students.*');
+                $join->on('students.user_id', '=', 'users.id');
+            })
+                ->orderByRaw("users.{$sortConfig['column']} {$sortConfig['dir']}")
+                ->select('students.*');
         } else {
             $query->orderByRaw("students.{$sortConfig['column']} {$sortConfig['dir']}");
         }
@@ -146,7 +147,7 @@ class StudentController extends Controller
      */
     public function liftSuspension(Request $request, Student $student)
     {
-        if (!$student->isSuspended()) {
+        if (! $student->isSuspended()) {
             if ($request->ajax()) {
                 return response()->json(['error' => 'Mahasiswa ini tidak sedang dalam status ditangguhkan.'], 422);
             }
@@ -183,7 +184,7 @@ class StudentController extends Controller
     public function destroy(Student $student)
     {
         $name = $student->user->name;
-        
+
         // Menggunakan transaksi database agar konsisten
         DB::transaction(function () use ($student) {
             // Hapus user yang akan otomatis cascade delete student dan relasi lainnya
@@ -199,7 +200,7 @@ class StudentController extends Controller
     public function bulkDestroy(Request $request)
     {
         $request->validate([
-            'student_ids'   => 'required|array',
+            'student_ids' => 'required|array',
             'student_ids.*' => 'exists:students,id',
         ], [
             'student_ids.required' => 'Pilihlah minimal satu data mahasiswa untuk dihapus.',

@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Models\User;
+use App\Models\Activity;
 use App\Models\Student;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class StudentManagementTest extends TestCase
@@ -28,7 +30,7 @@ class StudentManagementTest extends TestCase
     public function test_pengelola_can_access_student_list_and_search()
     {
         $pengelolaUser = User::factory()->create(['role' => 'pengelola']);
-        
+
         $student1 = User::factory()->create(['name' => 'Budi Santoso', 'role' => 'mahasiswa']);
         $student1->student()->create(['nim' => 'NIM001', 'dorm_room' => 'A-101']);
 
@@ -51,7 +53,7 @@ class StudentManagementTest extends TestCase
     public function test_pengelola_can_reset_student_password_to_nim()
     {
         $pengelolaUser = User::factory()->create(['role' => 'pengelola']);
-        
+
         $user = User::factory()->create([
             'name' => 'Ahmad Roni',
             'email' => 'ahmad@example.com',
@@ -64,18 +66,18 @@ class StudentManagementTest extends TestCase
         ]);
 
         $response = $this->actingAs($pengelolaUser)->post(route('admin.students.resetPassword', $student));
-        
+
         $response->assertRedirect();
         $response->assertSessionHas('success');
 
         $user->refresh();
-        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('P17230259999', $user->password));
+        $this->assertTrue(Hash::check('P17230259999', $user->password));
     }
 
     public function test_pengelola_can_delete_student_and_wipe_history()
     {
         $pengelolaUser = User::factory()->create(['role' => 'pengelola']);
-        
+
         $user = User::factory()->create([
             'name' => 'Ahmad Roni',
             'email' => 'ahmad@example.com',
@@ -102,7 +104,7 @@ class StudentManagementTest extends TestCase
             'status' => 'berjamaah',
         ]);
 
-        $activity = \App\Models\Activity::create([
+        $activity = Activity::create([
             'name' => 'Rapat',
             'date' => today(),
             'start_time' => '08:00:00',
@@ -116,7 +118,7 @@ class StudentManagementTest extends TestCase
 
         // Panggil rute destroy
         $response = $this->actingAs($pengelolaUser)->delete(route('admin.students.destroy', $student));
-        
+
         $response->assertRedirect(route('admin.students.index'));
         $response->assertSessionHas('success');
 

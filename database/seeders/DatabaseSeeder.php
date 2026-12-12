@@ -2,12 +2,11 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use App\Models\Student;
-use App\Models\Permit;
-use App\Models\PrayerAttendance;
 use App\Models\Activity;
 use App\Models\ActivityAttendance;
+use App\Models\Permit;
+use App\Models\PrayerAttendance;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -53,7 +52,7 @@ class DatabaseSeeder extends Seeder
                     'start_time' => Carbon::now()->subHour(),
                     'end_time' => null,
                     'status' => 'pending',
-                ]
+                ],
             ],
             [
                 'name' => 'DEVI PERMATASARI',
@@ -68,7 +67,7 @@ class DatabaseSeeder extends Seeder
                     'start_time' => Carbon::now()->subMinutes(30),
                     'end_time' => null,
                     'status' => 'pending',
-                ]
+                ],
             ],
             [
                 'name' => 'RINA AMALIA',
@@ -83,7 +82,7 @@ class DatabaseSeeder extends Seeder
                     'start_time' => Carbon::now()->subMinutes(15),
                     'end_time' => null,
                     'status' => 'pending',
-                ]
+                ],
             ],
             [
                 'name' => 'ULFY AGUSTINA HERLAMBANG',
@@ -100,7 +99,7 @@ class DatabaseSeeder extends Seeder
                     'status' => 'approved',
                     'action_by' => $admin->id,
                     'action_at' => Carbon::now()->subDay()->subHours(2),
-                ]
+                ],
             ],
             [
                 'name' => 'DESI WULANDARI',
@@ -115,7 +114,7 @@ class DatabaseSeeder extends Seeder
                     'start_time' => Carbon::now()->addHours(3),
                     'end_time' => Carbon::now()->addDays(2)->setTime(6, 30),
                     'status' => 'pending',
-                ]
+                ],
             ],
             [
                 'name' => 'FIFI ALFIAH',
@@ -130,7 +129,7 @@ class DatabaseSeeder extends Seeder
                     'start_time' => Carbon::now()->subHours(2),
                     'end_time' => Carbon::now()->addDay()->setTime(6, 30),
                     'status' => 'pending',
-                ]
+                ],
             ],
             [
                 'name' => 'NADYA RAMADHANTI',
@@ -148,7 +147,7 @@ class DatabaseSeeder extends Seeder
                     'admin_note' => 'Izin ditolak karena masih dalam jam aktivitas perkuliahan.',
                     'action_by' => $pembina->id,
                     'action_at' => Carbon::now()->subDays(2)->addMinutes(10),
-                ]
+                ],
             ],
             [
                 'name' => 'SELLA PERMATASARI',
@@ -168,7 +167,7 @@ class DatabaseSeeder extends Seeder
                     'status' => 'returned_late',
                     'action_by' => $admin->id,
                     'action_at' => Carbon::now()->subHours(21),
-                ]
+                ],
             ],
             [
                 'name' => 'FANI RAHMAWATI',
@@ -187,7 +186,7 @@ class DatabaseSeeder extends Seeder
                     'status' => 'returned_on_time',
                     'action_by' => $admin->id,
                     'action_at' => Carbon::now()->subDays(1)->setTime(13, 50),
-                ]
+                ],
             ],
             [
                 'name' => 'HANIFAH NUR',
@@ -206,7 +205,7 @@ class DatabaseSeeder extends Seeder
                     'status' => 'returned_late',
                     'action_by' => $pembina->id,
                     'action_at' => Carbon::now()->subDays(3)->setTime(17, 45),
-                ]
+                ],
             ],
             [
                 'name' => 'KIKI ANDRIANI',
@@ -221,7 +220,7 @@ class DatabaseSeeder extends Seeder
                     'start_time' => Carbon::now()->addHours(1),
                     'end_time' => Carbon::now()->addDays(3)->setTime(6, 30),
                     'status' => 'pending',
-                ]
+                ],
             ],
 
             // --- MAHASISWA (ASTRO) ---
@@ -240,7 +239,7 @@ class DatabaseSeeder extends Seeder
                     'status' => 'approved',
                     'action_by' => $admin->id,
                     'action_at' => Carbon::now()->subHours(3)->subMinutes(15),
-                ]
+                ],
             ],
             [
                 'name' => 'BIMA SAKTI',
@@ -257,7 +256,7 @@ class DatabaseSeeder extends Seeder
                     'status' => 'approved',
                     'action_by' => $admin->id,
                     'action_at' => Carbon::now()->subHours(6)->subMinutes(10),
-                ]
+                ],
             ],
             [
                 'name' => 'CHOIRUL ANAM',
@@ -274,7 +273,7 @@ class DatabaseSeeder extends Seeder
                     'status' => 'approved',
                     'action_by' => $pembina->id,
                     'action_at' => Carbon::now()->subHours(5)->subMinutes(30),
-                ]
+                ],
             ],
             [
                 'name' => 'DANI PRASETYO',
@@ -289,7 +288,7 @@ class DatabaseSeeder extends Seeder
                     'start_time' => Carbon::now()->subMinutes(40),
                     'end_time' => null,
                     'status' => 'pending',
-                ]
+                ],
             ],
             [
                 'name' => 'EKO PURWANTO',
@@ -309,7 +308,7 @@ class DatabaseSeeder extends Seeder
                     'status' => 'returned_late',
                     'action_by' => $admin->id,
                     'action_at' => Carbon::now()->subDays(1)->setTime(15, 30),
-                ]
+                ],
             ],
             [
                 'name' => 'GILANG RAMADHAN',
@@ -328,7 +327,7 @@ class DatabaseSeeder extends Seeder
                     'status' => 'returned_on_time',
                     'action_by' => $pembina->id,
                     'action_at' => Carbon::now()->subDays(5)->setTime(15, 0),
-                ]
+                ],
             ],
             [
                 'name' => 'INDRA WIJAYA',
@@ -359,7 +358,7 @@ class DatabaseSeeder extends Seeder
                     'start_time' => Carbon::now()->subMinutes(10),
                     'end_time' => null,
                     'status' => 'pending',
-                ]
+                ],
             ],
         ];
 
@@ -369,7 +368,7 @@ class DatabaseSeeder extends Seeder
             $emailName = strtolower(str_replace([' ', "'"], ['', ''], $data['name']));
             $user = User::create([
                 'name' => $data['name'],
-                'email' => $emailName . '@asrama.com',
+                'email' => $emailName.'@asrama.com',
                 'password' => Hash::make('password'),
                 'role' => 'mahasiswa',
             ]);

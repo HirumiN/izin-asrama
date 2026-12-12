@@ -3,23 +3,19 @@
 namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
+use App\Models\Activity;
 use App\Models\Permit;
 use Carbon\Carbon;
-use Carbon\Constants\UnitValue;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
 class PermitController extends Controller
 {
-    const PRODITA_LAT = -8.0967762;
-    const PRODITA_LNG = 112.1791154;
-    const ALLOWED_RADIUS_METERS = 200;
-
     /**
      * Menghitung jarak antara dua koordinat menggunakan rumus Haversine (dalam meter).
      */
-    private function calculateDistance($lat1, $lon1, $lat2, $lon2)
+    private function calculateDistance(float $lat1, float $lon1, float $lat2, float $lon2): float
     {
         $earthRadius = 6371000; // Jari-jari bumi dalam meter
 
@@ -41,18 +37,18 @@ class PermitController extends Controller
     {
         $student = Auth::user()->student;
 
-        if (!$student) {
+        if (! $student) {
             return redirect()->route('login')->withErrors(['email' => 'Profil mahasiswa tidak ditemukan.']);
         }
 
         // Mengambil pengajuan aktif (yang sudah di-ACC tapi belum kembali)
         $activePermit = $student->permits()
-            ->where(['status' => 'approved'])
+            ->where('status', 'approved')
             ->first();
 
         // Mengambil pengajuan yang masih menunggu persetujuan
         $pendingPermit = $student->permits()
-            ->where(['status' => 'pending'])
+            ->where('status', 'pending')
             ->first();
 
         // Mengambil riwayat izin terdahulu (ditolak, kembali tepat waktu, kembali telat)
@@ -69,20 +65,27 @@ class PermitController extends Controller
             ->get();
 
         // Mengambil kegiatan hari ini
-        $todayActivities = \App\Models\Activity::whereDate('date', today())->get();
+        $todayActivities = Activity::whereDate('date', today())->get();
         $todayAttendances = $student->activityAttendances()
             ->whereIn('activity_id', $todayActivities->pluck('id'))
             ->get()
             ->keyBy('activity_id');
 
+        // Notifikasi kegiatan terbaru yang belum dibaca (maksimal 3 untuk dashboard)
+        $unreadActivityNotifications = Auth::user()
+            ->unreadNotifications()
+            ->take(3)
+            ->get();
+
         return view('student.dashboard', compact(
-            'student', 
-            'activePermit', 
-            'pendingPermit', 
-            'historyPermits', 
+            'student',
+            'activePermit',
+            'pendingPermit',
+            'historyPermits',
             'activityAttendances',
             'todayActivities',
-            'todayAttendances'
+            'todayAttendances',
+            'unreadActivityNotifications'
         ));
     }
 
@@ -94,12 +97,12 @@ class PermitController extends Controller
     {
         $student = Auth::user()->student;
 
-        if (!$student) {
+        if (! $student) {
             return redirect()->route('login')->withErrors(['email' => 'Profil mahasiswa tidak ditemukan.']);
         }
 
         // Kegiatan hari ini beserta status kehadiran mahasiswa
-        $todayActivities = \App\Models\Activity::whereDate('date', today())->get();
+        $todayActivities = Activity::whereDate('date', today())->get();
         $todayAttendances = $student->activityAttendances()
             ->whereIn('activity_id', $todayActivities->pluck('id'))
             ->get()
@@ -108,7 +111,7 @@ class PermitController extends Controller
         // Riwayat absensi kegiatan (sebelum hari ini)
         $historyAttendances = $student->activityAttendances()
             ->with('activity')
-            ->whereHas('activity', fn($q) => $q->whereDate('date', '<', today()))
+            ->whereHas('activity', fn ($q) => $q->whereDate('date', '<', today()))
             ->orderByDesc('created_at')
             ->paginate(10);
 
@@ -123,16 +126,16 @@ class PermitController extends Controller
     /**
      * Catat absensi mandiri mahasiswa untuk kegiatan kustom tertentu.
      */
-    public function storeActivityAttendance(Request $request, \App\Models\Activity $activity)
+    public function storeActivityAttendance(Request $request, Activity $activity)
     {
         $student = Auth::user()->student;
 
-        if (!$student) {
+        if (! $student) {
             return back()->with('error', 'Profil mahasiswa tidak ditemukan.');
         }
 
         // Validasi tanggal kegiatan harus hari ini
-        if (!$activity->date->isToday()) {
+        if (! $activity->date->isToday()) {
             return back()->with('error', 'Waktu absensi untuk kegiatan ini telah berakhir atau belum dimulai.');
         }
 
@@ -161,7 +164,7 @@ class PermitController extends Controller
     {
         $student = Auth::user()->student;
 
-        if (!$student) {
+        if (! $student) {
             return back()->with('error', 'Profil mahasiswa tidak valid.');
         }
 
@@ -191,20 +194,20 @@ class PermitController extends Controller
             'end_time.after' => 'Tanggal kembali harus setelah tanggal keluar.',
         ]);
 
-        $permit = new Permit();
+        $permit = new Permit;
         $permit->student_id = $student->id;
         $permit->type = $request->type;
         $permit->destination = $request->destination;
         $permit->reason = $request->reason;
-        
+
         // Parsing input waktu ke format Carbon datetime
         $permit->start_time = Carbon::parse($request->start_time);
-        
+
+        // Batas kembali final dihitung saat pengelola menyetujui (lihat Admin\PermitController).
+        // Untuk urgensi, tanggal yang diminta mahasiswa tetap disimpan sebagai acuan.
         if ($request->type === 'bermalam_urgensi') {
-            $permit->end_time = Carbon::parse($request->end_time)->setTime(6, 30, 0);
-        } elseif ($request->type === 'bermalam_biasa') {
-            // Otomatis menetapkan Senin terdekat pukul 06:30 WIB
-            $permit->end_time = Carbon::parse($request->start_time)->next(UnitValue::MONDAY)->setTime(6, 30, 0);
+            $permit->end_time = Carbon::parse($request->end_time)
+                ->setTimeFromTimeString(config('asrama.bermalam.return_time', '06:30'));
         }
 
         $permit->status = 'pending';
@@ -217,7 +220,7 @@ class PermitController extends Controller
     {
         $student = Auth::user()->student;
 
-        if (!$student || $permit->student_id !== $student->id) {
+        if (! $student || $permit->student_id !== $student->id) {
             return back()->with('error', 'Akses ditolak.');
         }
 
@@ -226,41 +229,76 @@ class PermitController extends Controller
         }
 
         $request->validate([
-            'return_photo' => 'required|string',
-            'return_location' => 'required|string',
+            'return_photo' => 'required|string|max:'.(int) config('asrama.return_photo.max_base64_length'),
+            'return_location' => 'required|string|max:255',
         ], [
             'return_photo.required' => 'Foto bukti pulang wajib diambil.',
+            'return_photo.max' => 'Ukuran foto terlalu besar. Silakan ambil ulang dengan resolusi lebih rendah.',
             'return_location.required' => 'Lokasi GPS wajib diizinkan.',
         ]);
 
         // Validasi Geofencing
         $location = $request->input('return_location');
+        $geofence = config('asrama.geofence');
+
         if (preg_match('/Lat:\s*([-\d.]+),\s*Lng:\s*([-\d.]+)/i', $location, $matches)) {
             $lat = (float) $matches[1];
             $lng = (float) $matches[2];
 
-            $distance = $this->calculateDistance(self::PRODITA_LAT, self::PRODITA_LNG, $lat, $lng);
-            if ($distance > self::ALLOWED_RADIUS_METERS) {
-                return back()->with('error', 'Gagal melaporkan kepulangan: Lokasi Anda terdeteksi di luar area asrama PRODITA (jarak: ' . round($distance) . ' meter, maksimum: ' . self::ALLOWED_RADIUS_METERS . ' meter).');
+            $distance = $this->calculateDistance(
+                (float) $geofence['latitude'],
+                (float) $geofence['longitude'],
+                $lat,
+                $lng
+            );
+
+            if ($distance > (float) $geofence['radius_meters']) {
+                return back()->with('error', 'Gagal melaporkan kepulangan: Lokasi Anda terdeteksi di luar area asrama PRODITA (jarak: '.round($distance).' meter, maksimum: '.$geofence['radius_meters'].' meter).');
             }
         } else {
             return back()->with('error', 'Gagal melaporkan kepulangan: Koordinat GPS tidak valid atau harus diizinkan.');
         }
 
+        // Validasi & decode foto (hanya JPG/PNG/WEBP dengan ukuran wajar)
+        $photoData = (string) $request->input('return_photo');
+
+        if (! preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,/i', $photoData)) {
+            return back()->with('error', 'Format foto tidak valid. Gunakan gambar JPG, PNG, atau WEBP.');
+        }
+
+        $photoData = preg_replace('/^data:image\/\w+;base64,/i', '', $photoData);
+        $photoData = str_replace(' ', '+', $photoData);
+        $imageBinary = base64_decode($photoData, true);
+
+        if ($imageBinary === false || $imageBinary === '') {
+            return back()->with('error', 'Format foto tidak valid.');
+        }
+
+        if (strlen($imageBinary) > (int) config('asrama.return_photo.max_bytes')) {
+            return back()->with('error', 'Ukuran foto melebihi batas maksimum. Silakan ambil ulang foto.');
+        }
+
+        $imageInfo = @getimagesizefromstring($imageBinary);
+
+        if ($imageInfo === false) {
+            return back()->with('error', 'Berkas foto tidak dikenali sebagai gambar yang valid.');
+        }
+
+        $extension = match ($imageInfo[2]) {
+            IMAGETYPE_JPEG => 'jpg',
+            IMAGETYPE_PNG => 'png',
+            IMAGETYPE_WEBP => 'webp',
+            default => null,
+        };
+
+        if ($extension === null) {
+            return back()->with('error', 'Tipe gambar tidak didukung. Gunakan JPG, PNG, atau WEBP.');
+        }
+
         try {
-            $photoData = $request->input('return_photo');
-            // Bersihkan prefix base64
-            $photoData = preg_replace('/^data:image\/\w+;base64,/', '', $photoData);
-            $photoData = str_replace(' ', '+', $photoData);
-            $imageBinary = base64_decode($photoData);
-
-            if ($imageBinary === false) {
-                return back()->with('error', 'Format foto tidak valid.');
-            }
-
-            // Simpan gambar
-            $fileName = 'return_photos/' . $permit->id . '_' . time() . '.jpg';
-            Storage::disk('public')->put($fileName, $imageBinary);
+            $disk = config('asrama.return_photo.disk', 'local');
+            $fileName = 'return_photos/'.$permit->id.'_'.now()->timestamp.'_'.bin2hex(random_bytes(4)).'.'.$extension;
+            Storage::disk($disk)->put($fileName, $imageBinary);
 
             $now = Carbon::now();
             $isOverdue = $now->greaterThan($permit->end_time);
@@ -285,7 +323,9 @@ class PermitController extends Controller
 
             return redirect()->route('student.dashboard')->with('success', 'Laporan kepulangan berhasil dikirim. Anda telah kembali ke asrama.');
         } catch (\Exception $e) {
-            return back()->with('error', 'Terjadi kesalahan saat menyimpan laporan: ' . $e->getMessage());
+            report($e);
+
+            return back()->with('error', 'Terjadi kesalahan saat menyimpan laporan kepulangan. Silakan coba lagi.');
         }
     }
 
@@ -293,7 +333,7 @@ class PermitController extends Controller
     {
         $student = Auth::user()->student;
 
-        if (!$student) {
+        if (! $student) {
             return response()->json(['error' => 'Profil mahasiswa tidak ditemukan.'], 404);
         }
 
@@ -305,7 +345,7 @@ class PermitController extends Controller
                 'status' => $latestPermit->status,
                 'destination' => $latestPermit->destination,
                 'admin_note' => $latestPermit->admin_note,
-            ] : null
+            ] : null,
         ]);
     }
 }

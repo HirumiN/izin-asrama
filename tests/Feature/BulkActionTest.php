@@ -2,12 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Models\User;
-use App\Models\Student;
-use App\Models\Permit;
-use App\Models\PrayerAttendance;
 use App\Models\Activity;
 use App\Models\ActivityAttendance;
+use App\Models\PrayerAttendance;
+use App\Models\Student;
+use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -112,7 +112,7 @@ class BulkActionTest extends TestCase
         $user2 = User::factory()->create(['role' => 'mahasiswa']);
         $student2 = $user2->student()->create(['nim' => 'NIM203', 'dorm_room' => 'B-203']);
 
-        $startTime = \Carbon\Carbon::parse('2026-09-04 10:00:00');
+        $startTime = Carbon::parse('2026-09-04 10:00:00');
 
         $permit1 = $student1->permits()->create([
             'type' => 'pesiar',

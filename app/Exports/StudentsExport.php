@@ -12,19 +12,18 @@ use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Excel;
 
-class StudentsExport implements FromQuery, WithHeadings, WithMapping, Responsable
+class StudentsExport implements FromQuery, Responsable, WithHeadings, WithMapping
 {
     use Exportable;
-
 
     protected Request $request;
 
     public function __construct(Request $request, string $filename = '')
     {
-        $this->request  = $request;
+        $this->request = $request;
         $this->writerType = Excel::CSV;
         $this->headers = ['Content-Type' => 'text/csv; charset=UTF-8'];
-        $this->fileName = $filename ?: 'data_mahasiswa_' . now()->format('Y-m-d_H-i-s') . '.csv';
+        $this->fileName = $filename ?: 'data_mahasiswa_'.now()->format('Y-m-d_H-i-s').'.csv';
     }
 
     public function query(): Builder
@@ -35,9 +34,9 @@ class StudentsExport implements FromQuery, WithHeadings, WithMapping, Responsabl
             $search = $this->request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('nim', 'like', "%{$search}%")
-                  ->orWhereHas('user', function ($userQ) use ($search) {
-                      $userQ->where('name', 'like', "%{$search}%");
-                  });
+                    ->orWhereHas('user', function ($userQ) use ($search) {
+                        $userQ->where('name', 'like', "%{$search}%");
+                    });
             });
         }
 
@@ -51,8 +50,8 @@ class StudentsExport implements FromQuery, WithHeadings, WithMapping, Responsabl
 
         $sort = $this->request->input('sort', 'terbaru');
         $sortMap = [
-            'az'      => ['join' => true, 'column' => 'name', 'dir' => 'asc'],
-            'za'      => ['join' => true, 'column' => 'name', 'dir' => 'desc'],
+            'az' => ['join' => true, 'column' => 'name', 'dir' => 'asc'],
+            'za' => ['join' => true, 'column' => 'name', 'dir' => 'desc'],
             'terlama' => ['join' => false, 'column' => 'created_at', 'dir' => 'asc'],
             'terbaru' => ['join' => false, 'column' => 'created_at', 'dir' => 'desc'],
         ];
@@ -61,8 +60,8 @@ class StudentsExport implements FromQuery, WithHeadings, WithMapping, Responsabl
 
         if ($sortConfig['join']) {
             $query->join('users', 'students.user_id', '=', 'users.id')
-                  ->orderByRaw("users.{$sortConfig['column']} {$sortConfig['dir']}")
-                  ->select('students.*');
+                ->orderByRaw("users.{$sortConfig['column']} {$sortConfig['dir']}")
+                ->select('students.*');
         } else {
             $query->orderByRaw("students.{$sortConfig['column']} {$sortConfig['dir']}");
         }

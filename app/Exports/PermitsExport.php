@@ -12,7 +12,7 @@ use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Excel;
 
-class PermitsExport implements FromQuery, WithHeadings, WithMapping, Responsable
+class PermitsExport implements FromQuery, Responsable, WithHeadings, WithMapping
 {
     use Exportable;
 
@@ -20,10 +20,10 @@ class PermitsExport implements FromQuery, WithHeadings, WithMapping, Responsable
 
     public function __construct(Request $request, string $filename = '')
     {
-        $this->request  = $request;
+        $this->request = $request;
         $this->writerType = Excel::CSV;
         $this->headers = ['Content-Type' => 'text/csv; charset=UTF-8'];
-        $this->fileName = $filename ?: 'riwayat_izin_' . now()->format('Y-m-d_H-i-s') . '.csv';
+        $this->fileName = $filename ?: 'riwayat_izin_'.now()->format('Y-m-d_H-i-s').'.csv';
     }
 
     public function query(): Builder
@@ -35,9 +35,9 @@ class PermitsExport implements FromQuery, WithHeadings, WithMapping, Responsable
             $search = $this->request->search;
             $query->whereHas('student', function ($q) use ($search) {
                 $q->where('nim', 'like', "%{$search}%")
-                  ->orWhereHas('user', function ($uq) use ($search) {
-                      $uq->where('name', 'like', "%{$search}%");
-                  });
+                    ->orWhereHas('user', function ($uq) use ($search) {
+                        $uq->where('name', 'like', "%{$search}%");
+                    });
             });
         }
 
@@ -74,11 +74,11 @@ class PermitsExport implements FromQuery, WithHeadings, WithMapping, Responsable
     public function map($permit): array
     {
         $statusLabels = [
-            'pending'          => 'Menunggu ACC',
-            'approved'         => 'Disetujui / Aktif',
-            'rejected'         => 'Ditolak',
+            'pending' => 'Menunggu ACC',
+            'approved' => 'Disetujui / Aktif',
+            'rejected' => 'Ditolak',
             'returned_on_time' => 'Kembali Tepat Waktu',
-            'returned_late'    => 'Kembali Terlambat',
+            'returned_late' => 'Kembali Terlambat',
         ];
 
         return [

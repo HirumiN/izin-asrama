@@ -54,7 +54,7 @@
                                 <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
                                 <span class="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
                             </span>
-                            Sedang Di Luar: {{ str_replace('_', ' ', $activePermit->type) }} ke {{ $activePermit->destination }}
+                            Sedang Di Luar Asrama
                         </span>
                     @else
                         <span class="px-4 py-2 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold rounded-full uppercase tracking-wider text-center flex items-center justify-center gap-1.5 shadow-sm">
@@ -113,9 +113,7 @@
                                 <thead class="text-xs uppercase bg-slate-50 text-slate-500 border-b border-slate-200 font-bold whitespace-nowrap">
                                     <tr>
                                         <th class="px-6 py-3.5">Jenis Izin</th>
-                                        <th class="px-6 py-3.5">Tujuan</th>
-                                        <th class="px-6 py-3.5">Keluar</th>
-                                        <th class="px-6 py-3.5">Kembali</th>
+                                        <th class="px-6 py-3.5">Tanggal</th>
                                         <th class="px-6 py-3.5">Status</th>
                                     </tr>
                                 </thead>
@@ -125,18 +123,8 @@
                                             <td class="px-6 py-4 font-bold text-slate-800 capitalize whitespace-nowrap">
                                                 {{ str_replace('_', ' ', $history->type) }}
                                             </td>
-                                            <td class="px-6 py-4 text-slate-700 min-w-[150px]">{{ $history->destination }}</td>
-                                            <td class="px-6 py-4 text-slate-600 text-xs whitespace-nowrap">
-                                                {{ $history->start_time->format('d/m/Y, H:i') }}
-                                            </td>
-                                            <td class="px-6 py-4 text-slate-600 text-xs whitespace-nowrap">
-                                                @if($history->status === 'returned_on_time' || $history->status === 'returned_late')
-                                                    {{ $history->actual_return_time ? $history->actual_return_time->format('d/m/Y, H:i') : '-' }}
-                                                @elseif($history->status === 'approved')
-                                                    <span class="text-blue-600 font-bold italic">Sedang Keluar</span>
-                                                @else
-                                                    <span class="text-slate-400">-</span>
-                                                @endif
+                                            <td class="px-6 py-4 text-slate-700 whitespace-nowrap">
+                                                {{ $history->start_time->format('d/m/Y') }}
                                             </td>
                                             <td class="px-6 py-4 whitespace-nowrap">
                                                 @if($history->status === 'approved')

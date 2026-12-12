@@ -2,29 +2,30 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Http\Controllers\Controller;
-use App\Models\Student;
-use App\Models\PrayerAttendance;
 use App\Exports\PrayerAttendanceExport;
-use Maatwebsite\Excel\Facades\Excel;
+use App\Http\Controllers\Controller;
+use App\Models\PrayerAttendance;
+use App\Models\Student;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
 
 class PrayerMonitoringController extends Controller
 {
     public function exportCsv(Request $request)
     {
         $selectedDate = $request->input('date', today()->format('Y-m-d'));
-        $filename = 'absen_shalat_' . $selectedDate . '_' . now()->format('H-i-s') . '.csv';
+        $filename = 'absen_shalat_'.$selectedDate.'_'.now()->format('H-i-s').'.csv';
         $csvData = Excel::raw(new PrayerAttendanceExport($request), \Maatwebsite\Excel\Excel::CSV);
 
         return response($csvData, 200, [
-            'Content-Type'        => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-            'Cache-Control'       => 'no-cache, no-store, must-revalidate',
-            'Pragma'              => 'no-cache',
-            'Expires'             => '0',
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
         ]);
     }
+
     public function index(Request $request)
     {
         $selectedDate = $request->input('date', today()->format('Y-m-d'));
@@ -38,9 +39,9 @@ class PrayerMonitoringController extends Controller
         if ($search) {
             $studentsQuery->where(function ($q) use ($search) {
                 $q->where('nim', 'like', "%{$search}%")
-                  ->orWhereHas('user', function ($uq) use ($search) {
-                      $uq->where('name', 'like', "%{$search}%");
-                  });
+                    ->orWhereHas('user', function ($uq) use ($search) {
+                        $uq->where('name', 'like', "%{$search}%");
+                    });
             });
         }
 
@@ -64,16 +65,16 @@ class PrayerMonitoringController extends Controller
         foreach ($prayers as $prayer) {
             $prayerStats = $statsRaw->get($prayer, collect())->keyBy('status');
             $berjamaah = (int) ($prayerStats->get('berjamaah')?->total ?? 0);
-            $munfarid  = (int) ($prayerStats->get('munfarid')?->total ?? 0);
-            $sakit     = (int) ($prayerStats->get('sakit')?->total ?? 0);
-            $izin      = (int) ($prayerStats->get('izin')?->total ?? 0);
+            $munfarid = (int) ($prayerStats->get('munfarid')?->total ?? 0);
+            $sakit = (int) ($prayerStats->get('sakit')?->total ?? 0);
+            $izin = (int) ($prayerStats->get('izin')?->total ?? 0);
 
             $stats[$prayer] = [
                 'berjamaah' => $berjamaah,
-                'munfarid'  => $munfarid,
-                'sakit'     => $sakit,
-                'izin'      => $izin,
-                'alpa'      => max(0, $totalStudents - ($berjamaah + $munfarid + $sakit + $izin)),
+                'munfarid' => $munfarid,
+                'sakit' => $sakit,
+                'izin' => $izin,
+                'alpa' => max(0, $totalStudents - ($berjamaah + $munfarid + $sakit + $izin)),
             ];
         }
 
@@ -93,12 +94,12 @@ class PrayerMonitoringController extends Controller
     public function bulkDelete(Request $request)
     {
         $request->validate([
-            'student_ids'   => 'required|array',
+            'student_ids' => 'required|array',
             'student_ids.*' => 'exists:students,id',
-            'date'          => 'required|date',
+            'date' => 'required|date',
         ], [
             'student_ids.required' => 'Pilihlah minimal satu mahasiswa untuk dihapus absensinya.',
-            'date.required'        => 'Tanggal absensi wajib ditentukan.',
+            'date.required' => 'Tanggal absensi wajib ditentukan.',
         ]);
 
         $count = PrayerAttendance::whereIn('student_id', $request->student_ids)

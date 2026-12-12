@@ -12,21 +12,21 @@ use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Excel;
 
-class PrayerAttendanceExport implements FromCollection, WithHeadings, WithMapping, Responsable
+class PrayerAttendanceExport implements FromCollection, Responsable, WithHeadings, WithMapping
 {
     use Exportable;
 
-
     protected Request $request;
+
     protected string $selectedDate;
 
     public function __construct(Request $request, string $filename = '')
     {
-        $this->request      = $request;
+        $this->request = $request;
         $this->selectedDate = $request->input('date', today()->format('Y-m-d'));
-        $this->writerType   = Excel::CSV;
-        $this->headers      = ['Content-Type' => 'text/csv; charset=UTF-8'];
-        $this->fileName     = $filename ?: 'absen_shalat_' . $this->selectedDate . '_' . now()->format('H-i-s') . '.csv';
+        $this->writerType = Excel::CSV;
+        $this->headers = ['Content-Type' => 'text/csv; charset=UTF-8'];
+        $this->fileName = $filename ?: 'absen_shalat_'.$this->selectedDate.'_'.now()->format('H-i-s').'.csv';
     }
 
     public function collection(): Collection
@@ -41,9 +41,9 @@ class PrayerAttendanceExport implements FromCollection, WithHeadings, WithMappin
         if ($search) {
             $studentsQuery->where(function ($q) use ($search) {
                 $q->where('nim', 'like', "%{$search}%")
-                  ->orWhereHas('user', function ($uq) use ($search) {
-                      $uq->where('name', 'like', "%{$search}%");
-                  });
+                    ->orWhereHas('user', function ($uq) use ($search) {
+                        $uq->where('name', 'like', "%{$search}%");
+                    });
             });
         }
 

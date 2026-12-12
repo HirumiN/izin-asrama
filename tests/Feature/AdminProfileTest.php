@@ -45,7 +45,7 @@ class AdminProfileTest extends TestCase
         ]);
 
         $response = $this->actingAs($admin)->get(route('admin.profile.edit'));
-        
+
         $response->assertStatus(200);
         $response->assertSee('Admin Utama');
         $response->assertSee('admin@asrama.com');
@@ -69,7 +69,7 @@ class AdminProfileTest extends TestCase
 
         $response->assertRedirect();
         $response->assertSessionHas('success');
-        
+
         $this->assertDatabaseHas('users', [
             'id' => $admin->id,
             'name' => 'Nama Baru',

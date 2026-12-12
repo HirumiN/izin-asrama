@@ -1,17 +1,17 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-
-use App\Http\Controllers\AuthController;
-use App\Http\Controllers\PublicInfoController;
-use App\Http\Controllers\Student\PermitController as StudentPermitController;
-use App\Http\Controllers\Student\PrayerController as StudentPrayerController;
+use App\Http\Controllers\Admin\ActivityController;
 use App\Http\Controllers\Admin\PermitController as AdminPermitController;
-use App\Http\Controllers\Admin\StudentController as AdminStudentController;
 use App\Http\Controllers\Admin\PrayerMonitoringController as AdminPrayerMonitoringController;
 use App\Http\Controllers\Admin\ProfileController as AdminProfileController;
-use App\Http\Controllers\Admin\ActivityController;
+use App\Http\Controllers\Admin\StudentController as AdminStudentController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\PublicInfoController;
+use App\Http\Controllers\Student\NotificationController as StudentNotificationController;
 use App\Http\Controllers\Student\PasswordController as StudentPasswordController;
+use App\Http\Controllers\Student\PermitController as StudentPermitController;
+use App\Http\Controllers\Student\PrayerController as StudentPrayerController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', [AuthController::class, 'showLogin']);
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -19,8 +19,10 @@ Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-// Rute Publik
-Route::get('/info-mahasiswa', [PublicInfoController::class, 'index'])->name('public.student-info');
+// Rute Publik (dibatasi agar NIM tidak bisa dienumerasi secara masif)
+Route::get('/info-mahasiswa', [PublicInfoController::class, 'index'])
+    ->middleware('throttle:30,1')
+    ->name('public.student-info');
 
 // Group Rute Mahasiswa (Grup Auth & Role Mahasiswa)
 Route::middleware(['auth', 'role:mahasiswa'])->prefix('student')->name('student.')->group(function () {
@@ -28,7 +30,12 @@ Route::middleware(['auth', 'role:mahasiswa'])->prefix('student')->name('student.
     Route::post('/permits', [StudentPermitController::class, 'store'])->name('permits.store');
     Route::post('/permits/{permit}/return', [StudentPermitController::class, 'reportReturn'])->name('permits.return');
     Route::get('/permits/latest-status', [StudentPermitController::class, 'latestStatus'])->name('permits.latest-status');
-    
+
+    // Rute Notifikasi Mahasiswa
+    Route::get('/notifications', [StudentNotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifications/read-all', [StudentNotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
+    Route::post('/notifications/{notification}/open', [StudentNotificationController::class, 'open'])->name('notifications.open');
+
     // Rute Absen Shalat
     Route::get('/sholat', [StudentPrayerController::class, 'index'])->name('sholat.index');
     Route::post('/sholat', [StudentPrayerController::class, 'store'])->name('sholat.store');
@@ -48,6 +55,7 @@ Route::middleware(['auth', 'role:pengelola'])->prefix('admin')->name('admin.')->
     Route::post('/permits/{permit}/approve', [AdminPermitController::class, 'approve'])->name('permits.approve');
     Route::post('/permits/{permit}/reject', [AdminPermitController::class, 'reject'])->name('permits.reject');
     Route::post('/permits/{permit}/return', [AdminPermitController::class, 'markReturned'])->name('permits.return');
+    Route::get('/permits/{permit}/return-photo', [AdminPermitController::class, 'returnPhoto'])->name('permits.return-photo');
     Route::post('/permits/bulk', [AdminPermitController::class, 'bulkAction'])->name('permits.bulk');
     Route::get('/students', [AdminStudentController::class, 'index'])->name('students.index');
     Route::get('/students/create', [AdminStudentController::class, 'create'])->name('students.create');
@@ -57,7 +65,7 @@ Route::middleware(['auth', 'role:pengelola'])->prefix('admin')->name('admin.')->
     Route::post('/students/{student}/reset-password', [AdminStudentController::class, 'resetPassword'])->name('students.resetPassword');
     Route::post('/students/bulk-delete', [AdminStudentController::class, 'bulkDestroy'])->name('students.bulk-delete');
     Route::delete('/students/{student}', [AdminStudentController::class, 'destroy'])->name('students.destroy');
-    
+
     // Rute Monitoring Absen Shalat
     Route::get('/sholat', [AdminPrayerMonitoringController::class, 'index'])->name('sholat.index');
     Route::post('/sholat/bulk-delete', [AdminPrayerMonitoringController::class, 'bulkDelete'])->name('sholat.bulk-delete');

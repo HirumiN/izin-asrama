@@ -2,44 +2,48 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exports\ActivitiesExport;
+use App\Exports\ActivityAttendanceExport;
 use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\Student;
-use App\Exports\ActivitiesExport;
-use App\Exports\ActivityAttendanceExport;
-use Maatwebsite\Excel\Facades\Excel;
+use App\Models\User;
+use App\Notifications\ActivityCreated;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
+use Maatwebsite\Excel\Facades\Excel;
 
 class ActivityController extends Controller
 {
     public function exportCsv()
     {
-        $filename = 'daftar_kegiatan_' . now()->format('Y-m-d_H-i-s') . '.csv';
-        $csvData = Excel::raw(new ActivitiesExport(), \Maatwebsite\Excel\Excel::CSV);
+        $filename = 'daftar_kegiatan_'.now()->format('Y-m-d_H-i-s').'.csv';
+        $csvData = Excel::raw(new ActivitiesExport, \Maatwebsite\Excel\Excel::CSV);
 
         return response($csvData, 200, [
-            'Content-Type'        => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-            'Cache-Control'       => 'no-cache, no-store, must-revalidate',
-            'Pragma'              => 'no-cache',
-            'Expires'             => '0',
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
         ]);
     }
 
     public function exportAttendanceCsv(Activity $activity)
     {
-        $filename = 'absensi_' . Str::slug($activity->name) . '_' . now()->format('Y-m-d_H-i-s') . '.csv';
+        $filename = 'absensi_'.Str::slug($activity->name).'_'.now()->format('Y-m-d_H-i-s').'.csv';
         $csvData = Excel::raw(new ActivityAttendanceExport($activity), \Maatwebsite\Excel\Excel::CSV);
 
         return response($csvData, 200, [
-            'Content-Type'        => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-            'Cache-Control'       => 'no-cache, no-store, must-revalidate',
-            'Pragma'              => 'no-cache',
-            'Expires'             => '0',
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
         ]);
     }
+
     public function index()
     {
         $activities = Activity::orderBy('date', 'desc')
@@ -80,7 +84,7 @@ class ActivityController extends Controller
             'end_time.after' => 'Jam selesai absensi harus setelah jam mulai.',
         ]);
 
-        Activity::create([
+        $activity = Activity::create([
             'name' => $request->name,
             'date' => $request->date,
             'start_time' => $request->start_time,
@@ -88,8 +92,13 @@ class ActivityController extends Controller
             'description' => $request->description,
         ]);
 
+        // Kirim notifikasi in-app ke seluruh mahasiswa.
+        User::where('role', 'mahasiswa')->chunkById(200, function ($students) use ($activity) {
+            Notification::send($students, new ActivityCreated($activity));
+        });
+
         return redirect()->route('admin.activities.index')
-            ->with('success', 'Kegiatan baru berhasil dibuat.');
+            ->with('success', 'Kegiatan baru berhasil dibuat dan notifikasi telah dikirim ke mahasiswa.');
     }
 
     /**
@@ -112,8 +121,8 @@ class ActivityController extends Controller
         $stats = [
             'hadir' => $attendances->where('status', 'hadir')->count(),
             'sakit' => $attendances->where('status', 'sakit')->count(),
-            'izin'  => $attendances->where('status', 'izin')->count(),
-            'alpa'  => $attendances->where('status', 'alpa')->count(),
+            'izin' => $attendances->where('status', 'izin')->count(),
+            'alpa' => $attendances->where('status', 'alpa')->count(),
         ];
         // Mahasiswa yang belum absen sama sekali dihitung sebagai alpa
         $stats['belum_absen'] = $students->count() - $attendances->count();
@@ -128,7 +137,7 @@ class ActivityController extends Controller
     public function bulkDelete(Request $request)
     {
         $request->validate([
-            'activity_ids'   => 'required|array',
+            'activity_ids' => 'required|array',
             'activity_ids.*' => 'exists:activities,id',
         ], [
             'activity_ids.required' => 'Pilihlah minimal satu kegiatan untuk dihapus.',

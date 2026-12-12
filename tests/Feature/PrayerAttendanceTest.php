@@ -3,8 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use App\Models\Student;
-use App\Models\PrayerAttendance;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -41,7 +39,7 @@ class PrayerAttendanceTest extends TestCase
 
         $response->assertRedirect();
         $response->assertSessionHas('success');
-        
+
         $this->assertDatabaseHas('prayer_attendances', [
             'student_id' => $student->id,
             'prayer_time' => 'subuh',
@@ -72,7 +70,7 @@ class PrayerAttendanceTest extends TestCase
         ]);
 
         $response->assertRedirect();
-        
+
         $this->assertDatabaseHas('prayer_attendances', [
             'student_id' => $student->id,
             'prayer_time' => 'subuh',
@@ -84,7 +82,7 @@ class PrayerAttendanceTest extends TestCase
     public function test_admin_can_view_prayer_monitoring()
     {
         $admin = User::factory()->create(['role' => 'pengelola']);
-        
+
         $response = $this->actingAs($admin)->get(route('admin.sholat.index'));
 
         $response->assertStatus(200);
