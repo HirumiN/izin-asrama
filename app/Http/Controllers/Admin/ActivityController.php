@@ -9,9 +9,12 @@ use App\Models\Activity;
 use App\Models\Student;
 use App\Models\User;
 use App\Notifications\ActivityCreated;
+use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ActivityController extends Controller
@@ -64,33 +67,19 @@ class ActivityController extends Controller
     }
 
     /**
+     * Tampilkan form edit kegiatan.
+     */
+    public function edit(Activity $activity)
+    {
+        return view('admin.activities.edit', compact('activity'));
+    }
+
+    /**
      * Simpan kegiatan baru ke database.
      */
     public function store(Request $request)
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'date' => 'required|date',
-            'start_time' => 'required|date_format:H:i',
-            'end_time' => 'required|date_format:H:i|after:start_time',
-            'description' => 'nullable|string',
-        ], [
-            'name.required' => 'Nama kegiatan wajib diisi.',
-            'date.required' => 'Tanggal kegiatan wajib diisi.',
-            'start_time.required' => 'Jam mulai absensi wajib diisi.',
-            'start_time.date_format' => 'Format jam mulai harus HH:MM.',
-            'end_time.required' => 'Jam selesai absensi wajib diisi.',
-            'end_time.date_format' => 'Format jam selesai harus HH:MM.',
-            'end_time.after' => 'Jam selesai absensi harus setelah jam mulai.',
-        ]);
-
-        $activity = Activity::create([
-            'name' => $request->name,
-            'date' => $request->date,
-            'start_time' => $request->start_time,
-            'end_time' => $request->end_time,
-            'description' => $request->description,
-        ]);
+        $activity = Activity::create($this->validatedData($request));
 
         // Kirim notifikasi in-app ke seluruh mahasiswa.
         User::where('role', 'mahasiswa')->chunkById(200, function ($students) use ($activity) {
@@ -99,6 +88,92 @@ class ActivityController extends Controller
 
         return redirect()->route('admin.activities.index')
             ->with('success', 'Kegiatan baru berhasil dibuat dan notifikasi telah dikirim ke mahasiswa.');
+    }
+
+    /**
+     * Perbarui jadwal kegiatan dan kontrol absensinya.
+     */
+    public function update(Request $request, Activity $activity)
+    {
+        $activity->update($this->validatedData($request));
+
+        return redirect()->route('admin.activities.index')
+            ->with('success', 'Kegiatan berhasil diperbarui.');
+    }
+
+    /**
+     * Buka absensi sekarang, lebih awal dari jadwal bila perlu.
+     */
+    public function open(Activity $activity): RedirectResponse
+    {
+        $activity->update([
+            'open_at' => now(),
+            'closed_at' => null,
+            // Jika jadwal tutup sudah lewat, jangan biarkan auto-close langsung menutupnya.
+            'auto_close' => $activity->auto_close
+                && $activity->attendanceClosesAt()->isFuture(),
+        ]);
+
+        return back()->with('success', 'Absensi kegiatan berhasil dibuka.');
+    }
+
+    /**
+     * Tutup absensi sekarang, lebih awal dari jadwal bila perlu.
+     */
+    public function close(Activity $activity): RedirectResponse
+    {
+        $activity->update(['closed_at' => now()]);
+
+        return back()->with('success', 'Absensi kegiatan berhasil ditutup.');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validatedData(Request $request): array
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'date' => 'required|date',
+            'start_time' => 'required|date_format:H:i',
+            'end_time' => 'required|date_format:H:i|after:start_time',
+            'open_at' => 'nullable|date',
+            'close_at' => 'nullable|date',
+            'auto_close' => 'nullable|boolean',
+            'description' => 'nullable|string',
+        ], [
+            'name.required' => 'Nama kegiatan wajib diisi.',
+            'date.required' => 'Tanggal kegiatan wajib diisi.',
+            'start_time.required' => 'Jam mulai kegiatan wajib diisi.',
+            'start_time.date_format' => 'Format jam mulai harus HH:MM.',
+            'end_time.required' => 'Jam selesai kegiatan wajib diisi.',
+            'end_time.date_format' => 'Format jam selesai harus HH:MM.',
+            'end_time.after' => 'Jam selesai kegiatan harus setelah jam mulai.',
+            'open_at.date' => 'Waktu buka absensi tidak valid.',
+            'close_at.date' => 'Waktu tutup absensi tidak valid.',
+        ]);
+
+        $openAt = ! empty($validated['open_at'])
+            ? Carbon::parse($validated['open_at'])
+            : Carbon::parse($validated['date'].' '.$validated['start_time']);
+
+        $closeAt = ! empty($validated['close_at'])
+            ? Carbon::parse($validated['close_at'])
+            : Carbon::parse($validated['date'].' '.$validated['end_time']);
+
+        if ($closeAt->lessThanOrEqualTo($openAt)) {
+            throw ValidationException::withMessages([
+                'close_at' => 'Waktu tutup absensi harus setelah waktu buka.',
+            ]);
+        }
+
+        $validated['open_at'] = $openAt;
+        $validated['close_at'] = $closeAt;
+        $validated['auto_close'] = $request->has('auto_close')
+            ? $request->boolean('auto_close')
+            : true;
+
+        return $validated;
     }
 
     /**

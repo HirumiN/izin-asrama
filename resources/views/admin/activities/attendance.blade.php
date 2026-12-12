@@ -27,31 +27,51 @@
                         <p class="text-xs text-slate-500 mt-1 max-w-2xl">{{ $activity->description }}</p>
                     @endif
                     <p class="text-xs text-slate-400 mt-2 font-semibold">
-                        🕐 {{ \Carbon\Carbon::parse($activity->start_time)->format('H:i') }} – {{ \Carbon\Carbon::parse($activity->end_time)->format('H:i') }} WIB
-                        &nbsp;·&nbsp; Mahasiswa absen mandiri dari akun masing-masing
+                        🕐 Kegiatan: {{ substr($activity->start_time, 0, 5) }} – {{ substr($activity->end_time, 0, 5) }} WIB
+                        &nbsp;·&nbsp; Absensi: {{ $activity->attendanceWindowLabel() }}
+                        &nbsp;·&nbsp; {{ $activity->auto_close ? 'Tutup otomatis' : 'Tutup manual' }}
                     </p>
                 </div>
 
-                {{-- Status Kegiatan --}}
+                {{-- Status & Kontrol Absensi --}}
                 @php
-                    $activityDate = \Carbon\Carbon::parse($activity->date);
-                    $now = \Carbon\Carbon::now();
-                    $startTime = \Carbon\Carbon::parse($activity->date->format('Y-m-d') . ' ' . $activity->start_time);
-                    $endTime   = \Carbon\Carbon::parse($activity->date->format('Y-m-d') . ' ' . $activity->end_time);
+                    $status = $activity->attendanceStatus();
                 @endphp
-                @if($now->lessThan($startTime))
-                    <span class="px-3 py-1.5 bg-amber-50 border border-amber-200 text-amber-700 text-xs font-bold rounded-lg uppercase tracking-wide shrink-0">
-                        Belum Dimulai
-                    </span>
-                @elseif($now->between($startTime, $endTime))
-                    <span class="px-3 py-1.5 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold rounded-lg uppercase tracking-wide shrink-0 animate-pulse">
-                        Sedang Berlangsung
-                    </span>
-                @else
-                    <span class="px-3 py-1.5 bg-slate-100 border border-slate-200 text-slate-600 text-xs font-bold rounded-lg uppercase tracking-wide shrink-0">
-                        Selesai
-                    </span>
-                @endif
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    @if($status === 'upcoming')
+                        <span class="px-3 py-1.5 bg-amber-50 border border-amber-200 text-amber-700 text-xs font-bold rounded-lg uppercase tracking-wide">
+                            Belum Dibuka
+                        </span>
+                    @elseif($status === 'open')
+                        <span class="px-3 py-1.5 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold rounded-lg uppercase tracking-wide animate-pulse">
+                            Absensi Dibuka
+                        </span>
+                    @else
+                        <span class="px-3 py-1.5 bg-slate-100 border border-slate-200 text-slate-600 text-xs font-bold rounded-lg uppercase tracking-wide">
+                            {{ $activity->isManuallyClosed() ? 'Ditutup Manual' : 'Ditutup' }}
+                        </span>
+                    @endif
+
+                    @if($status === 'open')
+                        <form action="{{ route('admin.activities.close', $activity->id) }}" method="POST"
+                            onsubmit="return confirm('Tutup absensi {{ addslashes($activity->name) }} sekarang?')">
+                            @csrf
+                            <button type="submit"
+                                class="px-3 py-1.5 bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 rounded-lg text-xs font-bold transition cursor-pointer">
+                                Tutup Sekarang
+                            </button>
+                        </form>
+                    @else
+                        <form action="{{ route('admin.activities.open', $activity->id) }}" method="POST"
+                            onsubmit="return confirm('Buka absensi {{ addslashes($activity->name) }} sekarang?')">
+                            @csrf
+                            <button type="submit"
+                                class="px-3 py-1.5 bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 rounded-lg text-xs font-bold transition cursor-pointer">
+                                Buka Sekarang
+                            </button>
+                        </form>
+                    @endif
+                </div>
             </div>
 
             <!-- Statistik Ringkasan -->

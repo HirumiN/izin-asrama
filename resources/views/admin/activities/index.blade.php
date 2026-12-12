@@ -56,7 +56,7 @@
                 Belum ada kegiatan kustom yang dibuat.
             </div>
         @else
-            <!-- Bulk Action Form & Controls -->
+            <!-- Bulk Action Controls -->
             <form action="{{ route('admin.activities.bulk-delete') }}" method="POST" id="form-bulk-activities">
                 @csrf
                 <div id="activity-bulk-bar" class="hidden mb-4 p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center justify-between shadow-sm">
@@ -78,70 +78,131 @@
                         Hapus Kegiatan Terpilih
                     </button>
                 </div>
+            </form>
 
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm text-left text-slate-650">
-                        <thead class="text-xs uppercase bg-slate-50 text-slate-500 border-b border-slate-200 font-bold">
-                            <tr>
-                                <th class="px-4 py-4 text-center w-10">
-                                    <input type="checkbox" id="select-all-activities" onclick="toggleSelectAllActivities(this)" class="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500 cursor-pointer">
-                                </th>
-                                <th class="px-6 py-4">Nama Kegiatan</th>
-                                <th class="px-6 py-4">Tanggal</th>
-                                <th class="px-6 py-4">Status Absensi</th>
-                                <th class="px-6 py-4 text-center">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-200/80 font-medium">
-                            @foreach($activities as $activity)
-                                <tr class="hover:bg-slate-50/50 transition">
-                                    <td class="px-4 py-4 text-center">
-                                        <input type="checkbox" name="activity_ids[]" value="{{ $activity->id }}" onchange="updateActivityBulkBar()" class="activity-checkbox w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500 cursor-pointer">
-                                    </td>
-                                    <td class="px-6 py-4">
-                                        <div class="flex flex-col">
-                                            <span class="font-bold text-slate-800 text-sm">{{ $activity->name }}</span>
-                                            @if($activity->description)
-                                                <span class="text-xs text-slate-400 mt-1 max-w-md truncate">{{ $activity->description }}</span>
-                                            @endif
-                                        </div>
-                                    </td>
-                                    <td class="px-6 py-4 text-slate-650">
-                                        <div class="flex flex-col">
-                                            <span class="font-semibold text-slate-700">{{ \Carbon\Carbon::parse($activity->date)->translatedFormat('d F Y') }}</span>
-                                            <span class="text-xs text-slate-400 mt-0.5">{{ \Carbon\Carbon::parse($activity->start_time)->format('H:i') }} - {{ \Carbon\Carbon::parse($activity->end_time)->format('H:i') }} WIB</span>
-                                        </div>
-                                    </td>
-                                    <td class="px-6 py-4">
-                                        @php
-                                            $hadirCount = $activity->attendances()->where('status', 'hadir')->count();
-                                        @endphp
-                                        @if($hadirCount > 0)
-                                            <span class="inline-flex px-2.5 py-1 bg-emerald-50 border border-emerald-100 text-emerald-700 rounded-md text-xs font-bold uppercase tracking-wider">
-                                                {{ $hadirCount }}/{{ $totalStudents }} Hadir
-                                            </span>
-                                        @else
-                                            <span class="inline-flex px-2.5 py-1 bg-rose-50 border border-rose-100 text-rose-700 rounded-md text-xs font-bold uppercase tracking-wider">
-                                                0/{{ $totalStudents }} Hadir
-                                            </span>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left text-slate-650">
+                    <thead class="text-xs uppercase bg-slate-50 text-slate-500 border-b border-slate-200 font-bold">
+                        <tr>
+                            <th class="px-4 py-4 text-center w-10">
+                                <input type="checkbox" id="select-all-activities" onclick="toggleSelectAllActivities(this)" class="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500 cursor-pointer">
+                            </th>
+                            <th class="px-6 py-4">Nama Kegiatan</th>
+                            <th class="px-6 py-4">Tanggal</th>
+                            <th class="px-6 py-4">Jadwal Absensi</th>
+                            <th class="px-6 py-4">Kehadiran</th>
+                            <th class="px-6 py-4 text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200/80 font-medium">
+                        @foreach($activities as $activity)
+                            @php
+                                $status = $activity->attendanceStatus();
+                                $hadirCount = $activity->attendances()->where('status', 'hadir')->count();
+                            @endphp
+                            <tr class="hover:bg-slate-50/50 transition">
+                                <td class="px-4 py-4 text-center">
+                                    <input type="checkbox" name="activity_ids[]" value="{{ $activity->id }}" form="form-bulk-activities" onchange="updateActivityBulkBar()" class="activity-checkbox w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500 cursor-pointer">
+                                </td>
+                                <td class="px-6 py-4">
+                                    <div class="flex flex-col">
+                                        <span class="font-bold text-slate-800 text-sm">{{ $activity->name }}</span>
+                                        @if($activity->description)
+                                            <span class="text-xs text-slate-400 mt-1 max-w-md truncate">{{ $activity->description }}</span>
                                         @endif
-                                    </td>
-                                    <td class="px-6 py-4 text-center">
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4 text-slate-650">
+                                    <div class="flex flex-col">
+                                        <span class="font-semibold text-slate-700">{{ $activity->date->translatedFormat('d F Y') }}</span>
+                                        <span class="text-xs text-slate-400 mt-0.5">{{ substr($activity->start_time, 0, 5) }} - {{ substr($activity->end_time, 0, 5) }} WIB</span>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4">
+                                    <div class="flex flex-col gap-1">
+                                        <span class="font-semibold text-slate-700 text-xs">{{ $activity->attendanceWindowLabel() }}</span>
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            @if($status === 'open')
+                                                <span class="inline-flex px-2 py-0.5 bg-emerald-50 border border-emerald-100 text-emerald-700 rounded-md text-[10px] font-bold uppercase tracking-wider">
+                                                    Dibuka
+                                                </span>
+                                            @elseif($status === 'upcoming')
+                                                <span class="inline-flex px-2 py-0.5 bg-amber-50 border border-amber-100 text-amber-700 rounded-md text-[10px] font-bold uppercase tracking-wider">
+                                                    Belum Dibuka
+                                                </span>
+                                            @else
+                                                <span class="inline-flex px-2 py-0.5 bg-slate-100 border border-slate-200 text-slate-500 rounded-md text-[10px] font-bold uppercase tracking-wider">
+                                                    {{ $activity->isManuallyClosed() ? 'Ditutup Manual' : 'Ditutup' }}
+                                                </span>
+                                            @endif
+                                            <span class="text-[10px] text-slate-400 font-medium">
+                                                {{ $activity->auto_close ? 'Auto-close' : 'Tanpa auto-close' }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4">
+                                    @if($hadirCount > 0)
+                                        <span class="inline-flex px-2.5 py-1 bg-emerald-50 border border-emerald-100 text-emerald-700 rounded-md text-xs font-bold uppercase tracking-wider">
+                                            {{ $hadirCount }}/{{ $totalStudents }} Hadir
+                                        </span>
+                                    @else
+                                        <span class="inline-flex px-2.5 py-1 bg-rose-50 border border-rose-100 text-rose-700 rounded-md text-xs font-bold uppercase tracking-wider">
+                                            0/{{ $totalStudents }} Hadir
+                                        </span>
+                                    @endif
+                                </td>
+                                <td class="px-6 py-4 text-center">
+                                    <div class="flex flex-wrap items-center justify-center gap-1.5">
+                                        <a href="{{ route('admin.activities.edit', $activity->id) }}"
+                                            class="inline-flex items-center gap-1 py-1.5 px-3 bg-white border border-slate-200 text-slate-700 hover:text-blue-600 hover:border-blue-300 rounded-xl text-[11px] font-bold shadow-sm transition hover:shadow-md cursor-pointer">
+                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" />
+                                            </svg>
+                                            Edit
+                                        </a>
+
+                                        @if($status === 'open')
+                                            <form action="{{ route('admin.activities.close', $activity->id) }}" method="POST"
+                                                onsubmit="return confirm('Tutup absensi {{ addslashes($activity->name) }} sekarang?')">
+                                                @csrf
+                                                <button type="submit"
+                                                    class="inline-flex items-center gap-1 py-1.5 px-3 bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 rounded-xl text-[11px] font-bold shadow-sm transition cursor-pointer">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 7.5A2.25 2.25 0 0 1 7.5 5.25h9a2.25 2.25 0 0 1 2.25 2.25v9a2.25 2.25 0 0 1-2.25 2.25h-9a2.25 2.25 0 0 1-2.25-2.25v-9Z" />
+                                                    </svg>
+                                                    Tutup
+                                                </button>
+                                            </form>
+                                        @else
+                                            <form action="{{ route('admin.activities.open', $activity->id) }}" method="POST"
+                                                onsubmit="return confirm('Buka absensi {{ addslashes($activity->name) }} sekarang?')">
+                                                @csrf
+                                                <button type="submit"
+                                                    class="inline-flex items-center gap-1 py-1.5 px-3 bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 rounded-xl text-[11px] font-bold shadow-sm transition cursor-pointer">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z" />
+                                                    </svg>
+                                                    Buka
+                                                </button>
+                                            </form>
+                                        @endif
+
                                         <a href="{{ route('admin.activities.attendance.show', $activity->id) }}"
-                                            class="inline-flex items-center gap-1.5 py-1.5 px-4 bg-white border border-slate-200 text-slate-700 hover:text-blue-600 hover:border-blue-300 rounded-xl text-xs font-bold shadow-sm transition hover:shadow-md cursor-pointer">
+                                            class="inline-flex items-center gap-1 py-1.5 px-3 bg-white border border-slate-200 text-slate-700 hover:text-blue-600 hover:border-blue-300 rounded-xl text-[11px] font-bold shadow-sm transition hover:shadow-md cursor-pointer">
                                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.641 0-8.573-3.007-9.963-7.178Z" />
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
                                             </svg>
-                                            Monitor Absen
+                                            Monitor
                                         </a>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
 
             <!-- Pagination -->
             <div class="pt-4">

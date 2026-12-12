@@ -16,7 +16,7 @@
         <div>
             <h2 class="text-sm font-bold text-slate-800">Absensi Kegiatan Kustom</h2>
             <p class="text-xs text-slate-500 mt-0.5">
-                Catat kehadiran Anda pada kegiatan asrama hari ini,
+                Catat kehadiran Anda pada kegiatan asrama yang sedang tersedia,
                 <span class="font-semibold text-slate-700">{{ today()->translatedFormat('d F Y') }}</span>.
             </p>
         </div>
@@ -27,7 +27,7 @@
         <!-- Section Header -->
         <div class="px-5 py-4 border-b border-slate-100 flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-blue-500 shrink-0"></span>
-            <h3 class="text-sm font-bold text-slate-700">Kegiatan Hari Ini</h3>
+            <h3 class="text-sm font-bold text-slate-700">Kegiatan Absensi</h3>
         </div>
 
         @if($todayActivities->isEmpty())
@@ -37,19 +37,17 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
                     </svg>
                 </div>
-                <p class="text-sm font-semibold text-slate-500">Tidak ada kegiatan hari ini.</p>
-                <p class="text-xs text-slate-400 mt-1">Cek kembali esok hari atau lihat riwayat di bawah.</p>
+                <p class="text-sm font-semibold text-slate-500">Tidak ada kegiatan yang tersedia.</p>
+                <p class="text-xs text-slate-400 mt-1">Cek kembali nanti atau lihat riwayat di bawah.</p>
             </div>
         @else
             <div class="divide-y divide-slate-100">
                 @foreach($todayActivities as $activity)
                     @php
-                        $now        = \Carbon\Carbon::now();
-                        $startTime  = \Carbon\Carbon::parse(today()->format('Y-m-d') . ' ' . $activity->start_time);
-                        $endTime    = \Carbon\Carbon::parse(today()->format('Y-m-d') . ' ' . $activity->end_time);
-                        $isOpen     = $now->between($startTime, $endTime);
-                        $isUpcoming = $now->lessThan($startTime);
-                        $isClosed   = $now->greaterThan($endTime);
+                        $isOpen     = $activity->isAttendanceOpen();
+                        $isUpcoming = $activity->isAttendanceUpcoming();
+                        $isClosed   = $activity->isAttendanceClosed();
+                        $openAt     = $activity->attendanceOpensAt();
                         $attendance = $todayAttendances->get($activity->id);
                     @endphp
 
@@ -86,7 +84,7 @@
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 shrink-0">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
                                 </svg>
-                                {{ $startTime->format('H:i') }} – {{ $endTime->format('H:i') }} WIB
+                                Absensi: {{ $activity->attendanceWindowLabel() }}
                             </div>
 
                             @if($attendance)
@@ -97,11 +95,17 @@
                             @elseif($isUpcoming)
                                 <p class="text-[11px] text-amber-600 font-semibold mt-1"
                                    id="countdown-{{ $activity->id }}"
-                                   data-target="{{ $startTime->toIso8601String() }}">
+                                   data-target="{{ $openAt->toIso8601String() }}">
                                     Menghitung waktu...
                                 </p>
                             @elseif($isClosed)
-                                <p class="text-[11px] text-slate-400 font-semibold mt-1">Waktu absensi telah berakhir.</p>
+                                <p class="text-[11px] text-slate-400 font-semibold mt-1">
+                                    {{ $activity->isManuallyClosed() ? 'Absensi ditutup oleh pengelola.' : 'Waktu absensi telah berakhir.' }}
+                                </p>
+                            @elseif($isOpen)
+                                <p class="text-[11px] text-blue-600 font-semibold mt-1">
+                                    {{ $activity->auto_close ? 'Absensi akan ditutup otomatis sesuai jadwal.' : 'Absensi tetap terbuka sampai pengelola menutupnya.' }}
+                                </p>
                             @endif
                         </div>
 

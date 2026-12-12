@@ -64,8 +64,11 @@ class PermitController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
-        // Mengambil kegiatan hari ini
-        $todayActivities = Activity::whereDate('date', today())->get();
+        // Mengambil kegiatan yang relevan untuk absensi hari ini
+        $todayActivities = Activity::availableForAttendance()
+            ->orderBy('date')
+            ->orderBy('start_time')
+            ->get();
         $todayAttendances = $student->activityAttendances()
             ->whereIn('activity_id', $todayActivities->pluck('id'))
             ->get()
@@ -101,8 +104,11 @@ class PermitController extends Controller
             return redirect()->route('login')->withErrors(['email' => 'Profil mahasiswa tidak ditemukan.']);
         }
 
-        // Kegiatan hari ini beserta status kehadiran mahasiswa
-        $todayActivities = Activity::whereDate('date', today())->get();
+        // Kegiatan yang relevan beserta status kehadiran mahasiswa
+        $todayActivities = Activity::availableForAttendance()
+            ->orderBy('date')
+            ->orderBy('start_time')
+            ->get();
         $todayAttendances = $student->activityAttendances()
             ->whereIn('activity_id', $todayActivities->pluck('id'))
             ->get()
@@ -134,18 +140,9 @@ class PermitController extends Controller
             return back()->with('error', 'Profil mahasiswa tidak ditemukan.');
         }
 
-        // Validasi tanggal kegiatan harus hari ini
-        if (! $activity->date->isToday()) {
-            return back()->with('error', 'Waktu absensi untuk kegiatan ini telah berakhir atau belum dimulai.');
-        }
-
-        // Validasi waktu saat ini berada di antara start_time dan end_time
-        $now = Carbon::now();
-        $startTime = Carbon::parse($activity->start_time);
-        $endTime = Carbon::parse($activity->end_time);
-
-        if ($now->lessThan($startTime) || $now->greaterThan($endTime)) {
-            return back()->with('error', 'Waktu absensi untuk kegiatan ini telah berakhir atau belum dimulai.');
+        // Validasi jadwal buka/tutup absensi yang diatur pengelola.
+        if (! $activity->isAttendanceOpen()) {
+            return back()->with('error', 'Waktu absensi untuk kegiatan ini belum dibuka atau sudah ditutup.');
         }
 
         // Buat atau update absensi sebagai hadir

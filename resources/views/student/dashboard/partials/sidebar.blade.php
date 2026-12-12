@@ -1,33 +1,30 @@
         <div class="space-y-6">
-            <!-- Kegiatan Hari Ini -->
+            <!-- Kegiatan Absensi -->
             <div class="p-6 glass-card border-blue-150/60 space-y-4">
                 <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-blue-600">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
                     </svg>
-                    Kegiatan Hari Ini
+                    Kegiatan Absensi
                 </h3>
 
                 @if($todayActivities->isEmpty())
-                    <p class="text-xs text-slate-500 font-medium">Tidak ada kegiatan terjadwal hari ini.</p>
+                    <p class="text-xs text-slate-500 font-medium">Tidak ada kegiatan yang tersedia.</p>
                 @else
                     <div class="space-y-4 divide-y divide-slate-100">
                         @foreach($todayActivities as $activity)
                             @php
                                 $attendance = $todayAttendances->get($activity->id);
-                                $now = \Carbon\Carbon::now();
-                                $startTime = \Carbon\Carbon::parse($activity->start_time);
-                                $endTime = \Carbon\Carbon::parse($activity->end_time);
-                                $isOpen = $now->between($startTime, $endTime);
-                                $isPast = $now->greaterThan($endTime);
-                                $isFuture = $now->lessThan($startTime);
+                                $isOpen = $activity->isAttendanceOpen();
+                                $isPast = $activity->isAttendanceClosed();
+                                $isFuture = $activity->isAttendanceUpcoming();
                             @endphp
                             <div class="pt-3 first:pt-0 space-y-2.5">
                                 <div class="flex justify-between items-start">
                                     <div class="pr-2">
                                         <h4 class="text-xs font-bold text-slate-800 break-words leading-tight">{{ $activity->name }}</h4>
                                         <p class="text-[10px] text-slate-400 font-medium mt-0.5">
-                                            Batas Absen: {{ $startTime->format('H:i') }} - {{ $endTime->format('H:i') }}
+                                            Absensi: {{ $activity->attendanceWindowLabel() }}
                                         </p>
                                     </div>
                                     
@@ -76,7 +73,7 @@
                                             </button>
                                         </form>
                                     @elseif($isPast)
-                                        <p class="text-[9px] text-rose-600 font-semibold italic">* Terlambat, absensi mandiri ditutup.</p>
+                                        <p class="text-[9px] text-rose-600 font-semibold italic">* Absensi sudah ditutup.</p>
                                     @elseif($isFuture)
                                         <button disabled 
                                             class="w-full py-1.5 px-3 bg-slate-50 text-slate-400 border border-slate-200 rounded-lg text-[10px] font-bold cursor-not-allowed text-center">

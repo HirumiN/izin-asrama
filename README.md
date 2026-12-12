@@ -13,7 +13,7 @@ Sistem Informasi Manajemen Izin Keluar-Masuk Asrama adalah platform berbasis web
   - **Bermalam Urgensi**: tanggal kembali dipilih mahasiswa dengan batas jam **06:30 WIB**.
 - **Lapor Kembali**: selfie via kamera + validasi GPS (geofence) + pencatatan otomatis durasi keterlambatan.
 - **Riwayat Izin Personal** dan status pengajuan aktif.
-- **Absen Shalat** 5 waktu dan **absen kegiatan mandiri** (dibatasi jam kegiatan).
+- **Absen Shalat** 5 waktu dan **absen kegiatan mandiri** sesuai jadwal buka/tutup yang diatur pengelola.
 - **Notifikasi in-app** saat pengelola membuat kegiatan baru, lengkap dengan badge belum dibaca dan halaman daftar notifikasi.
 - **Ganti Password**.
 
@@ -25,6 +25,7 @@ Sistem Informasi Manajemen Izin Keluar-Masuk Asrama adalah platform berbasis web
 - **Filter & riwayat menyeluruh** berdasarkan Nama/NIM, tanggal keluar, dan status.
 - **Manajemen Mahasiswa**: tambah akun, suspend/cabut suspend, reset password ke NIM, hapus permanen.
 - **Monitoring Shalat & Kegiatan** beserta statistik kehadiran.
+- **Kontrol penuh absensi kegiatan**: atur jadwal buka/tutup, auto-close, buka/tutup manual, dan edit jadwal kegiatan.
 - **Export CSV** untuk seluruh data utama.
 - **Lihat bukti foto kepulangan** melalui route terautentikasi (foto tidak dapat diakses publik).
 
@@ -99,7 +100,7 @@ Catatan:
 ## 🧪 Pengujian & Kualitas Kode
 
 ```bash
-php artisan test          # 69+ test (feature + unit)
+php artisan test          # 78+ test (feature + unit)
 ./vendor/bin/pint --test  # cek format kode
 ./vendor/bin/pint         # perbaiki format otomatis
 ```
