@@ -26,6 +26,11 @@ class User extends Authenticatable
         return $this->hasMany(Permit::class, 'action_by');
     }
 
+    public function pushSubscriptions(): HasMany
+    {
+        return $this->hasMany(PushSubscription::class);
+    }
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 

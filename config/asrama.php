@@ -52,4 +52,19 @@ return [
         'max_bytes' => (int) env('RETURN_PHOTO_MAX_BYTES', 5 * 1024 * 1024),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Web Push (VAPID)
+    |--------------------------------------------------------------------------
+    |
+    | Digunakan untuk mengirim notifikasi browser saat tab/browser tertutup.
+    |
+    */
+
+    'webpush' => [
+        'public_key' => env('VAPID_PUBLIC_KEY', ''),
+        'private_key' => env('VAPID_PRIVATE_KEY', ''),
+        'subject' => env('VAPID_SUBJECT', 'mailto:admin@asrama.com'),
+    ],
+
 ];

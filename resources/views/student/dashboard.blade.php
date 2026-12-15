@@ -4,7 +4,7 @@
 @section('page_title', 'Dashboard Mahasiswa')
 
 @section('content')
-@include('partials.flash')
+
 
 <div class="space-y-8">
     @include('student.dashboard.partials.notifications')

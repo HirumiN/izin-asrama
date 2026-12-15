@@ -9,6 +9,7 @@ use App\Models\Activity;
 use App\Models\Student;
 use App\Models\User;
 use App\Notifications\ActivityCreated;
+use App\Services\WebPushService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -81,9 +82,24 @@ class ActivityController extends Controller
     {
         $activity = Activity::create($this->validatedData($request));
 
-        // Kirim notifikasi in-app ke seluruh mahasiswa.
-        User::where('role', 'mahasiswa')->chunkById(200, function ($students) use ($activity) {
+        // Kirim notifikasi in-app + web push ke seluruh mahasiswa.
+        $push = app(WebPushService::class);
+        $payload = [
+            'title' => 'Kegiatan Baru: '.$activity->name,
+            'body' => "Kegiatan \"{$activity->name}\" telah dijadwalkan. Cek detail dan jangan lupa absen.",
+            'url' => route('student.activities.index'),
+            'tag' => 'activity-'.$activity->id,
+        ];
+
+        User::where('role', 'mahasiswa')->chunkById(200, function ($students) use ($activity, $push, $payload) {
             Notification::send($students, new ActivityCreated($activity));
+            foreach ($students as $studentUser) {
+                try {
+                    $push->sendToUser($studentUser, $payload);
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            }
         });
 
         return redirect()->route('admin.activities.index')

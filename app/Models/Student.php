@@ -35,6 +35,11 @@ class Student extends Model
         return $this->hasMany(ActivityAttendance::class);
     }
 
+    public function holidayCheckins(): HasMany
+    {
+        return $this->hasMany(HolidayCheckin::class);
+    }
+
     /**
      * Cek apakah mahasiswa sedang ditangguhkan.
      */

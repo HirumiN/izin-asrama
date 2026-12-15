@@ -1,25 +1,19 @@
 // E-Asrama — Service Worker
-const CACHE_VERSION = 'eizin-v4';
+const CACHE_VERSION = 'eizin-v5';
 
-// Aset statis yang akan di-cache saat install
 const STATIC_ASSETS = [
     '/offline.html',
     '/icons/icon-192x192.png',
     '/icons/icon-512x512.png',
 ];
 
-// Install: cache aset statis inti
 self.addEventListener('install', (event) => {
     event.waitUntil(
-        caches.open(CACHE_VERSION).then((cache) => {
-            return cache.addAll(STATIC_ASSETS);
-        })
+        caches.open(CACHE_VERSION).then((cache) => cache.addAll(STATIC_ASSETS))
     );
-    // Langsung aktifkan tanpa menunggu tab lama ditutup
     self.skipWaiting();
 });
 
-// Activate: bersihkan cache lama
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys().then((cacheNames) => {
@@ -30,42 +24,76 @@ self.addEventListener('activate', (event) => {
             );
         })
     );
-    // Ambil alih semua tab/client yang terbuka
     self.clients.claim();
 });
 
-// Fetch: Network-first strategy untuk request navigasi,
-// Cache-first untuk aset statis (CSS, JS, gambar, font)
+// Web Push: tampilkan notifikasi saat browser ditutup
+self.addEventListener('push', (event) => {
+    let data = {};
+    try {
+        data = event.data ? event.data.json() : {};
+    } catch (e) {
+        data = { body: event.data ? event.data.text() : '' };
+    }
+
+    const title = data.title || 'E-Asrama';
+    const options = {
+        body: data.body || 'Ada pemberitahuan baru.',
+        icon: data.icon || '/icons/icon-192x192.png',
+        badge: data.badge || '/icons/icon-192x192.png',
+        data: { url: data.url || '/student/notifications' },
+        tag: data.tag || 'easrama-notification',
+        renotify: true,
+    };
+
+    event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    const targetUrl = event.notification.data?.url || '/student/notifications';
+
+    event.waitUntil((async () => {
+        const allClients = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const client of allClients) {
+            if ('focus' in client) {
+                await client.focus();
+                try {
+                    await client.navigate(targetUrl);
+                } catch (_) {}
+                return;
+            }
+        }
+        if (clients.openWindow) {
+            await clients.openWindow(targetUrl);
+        }
+    })());
+});
+
 self.addEventListener('fetch', (event) => {
     const { request } = event;
-
-    // Abaikan request non-GET (POST form, dll)
     if (request.method !== 'GET') return;
 
     const url = new URL(request.url);
 
-    // BANYAKAN INTERCEPT: Jangan pernah tangani route admin, route export, atau API status di Service Worker
     if (
         url.pathname.includes('/admin/') ||
         url.pathname.includes('export') ||
-        url.pathname.startsWith('/student/permits/latest-status')
+        url.pathname.startsWith('/student/permits/latest-status') ||
+        url.pathname.startsWith('/student/notifications/')
     ) {
         return;
     }
 
-    // Request navigasi (halaman HTML): Network-first
     if (request.mode === 'navigate') {
         event.respondWith(
             fetch(request)
                 .then((response) => {
-                    // Jika respons adalah file download / attachment atau bukan HTML, langsung kembalikan tanpa clone/cache
                     const disposition = response.headers.get('content-disposition') || '';
                     const type = response.headers.get('content-type') || '';
-
                     if (disposition.includes('attachment') || !type.includes('text/html')) {
                         return response;
                     }
-
                     const responseClone = response.clone();
                     caches.open(CACHE_VERSION).then((cache) => {
                         cache.put(request, responseClone);
@@ -73,7 +101,6 @@ self.addEventListener('fetch', (event) => {
                     return response;
                 })
                 .catch(() => {
-                    // Jika offline, coba dari cache, lalu fallback offline page
                     return caches.match(request).then((cached) => {
                         return cached || caches.match('/offline.html');
                     });
@@ -82,7 +109,6 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Aset statis (CSS, JS, gambar, font): Cache-first
     if (
         request.destination === 'style' ||
         request.destination === 'script' ||
@@ -92,9 +118,7 @@ self.addEventListener('fetch', (event) => {
         event.respondWith(
             caches.match(request).then((cached) => {
                 if (cached) return cached;
-
                 return fetch(request).then((response) => {
-                    // Cache respons yang valid
                     if (response && response.status === 200) {
                         const responseClone = response.clone();
                         caches.open(CACHE_VERSION).then((cache) => {
@@ -105,6 +129,5 @@ self.addEventListener('fetch', (event) => {
                 });
             })
         );
-        return;
     }
 });

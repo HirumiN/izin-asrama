@@ -4,7 +4,7 @@
 @section('page_title', 'Notifikasi')
 
 @section('content')
-@include('partials.flash')
+
 
 <div class="max-w-3xl mx-auto space-y-6">
     <div class="glass-card p-5 border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">

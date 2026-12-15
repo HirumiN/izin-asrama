@@ -206,15 +206,19 @@
                     </div>
 
                     <!-- Pilihan Tab Jenis Izin -->
-                    <div class="flex p-1 bg-slate-100 rounded-xl border border-slate-200">
+                    <div class="flex flex-col sm:flex-row p-1 bg-slate-100 rounded-xl border border-slate-200 gap-1">
                         <button type="button" onclick="setIzinType('pesiar')" id="tab-pesiar"
-                            class="flex-1 py-2.5 text-sm font-bold rounded-lg transition duration-200 text-white bg-blue-600 shadow-sm">
+                            class="flex-1 py-2.5 px-3 text-sm font-bold rounded-lg transition duration-200 text-white bg-blue-600 shadow-sm">
                             Izin Pesiar (Hari yang Sama)
                         </button>
                         <button type="button" onclick="setIzinType('bermalam')" id="tab-bermalam"
-                            class="flex-1 py-2.5 text-sm font-bold rounded-lg transition duration-200 text-slate-500 hover:text-slate-800">
+                            class="flex-1 py-2.5 px-3 text-sm font-bold rounded-lg transition duration-200 text-slate-500 hover:text-slate-800">
                             Izin Bermalam (Menginap)
                         </button>
+                        <a href="{{ route('student.holiday-checkin.index') }}"
+                            class="flex-1 py-2.5 px-3 text-sm font-bold rounded-lg transition duration-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-center">
+                            Pulang Liburan
+                        </a>
                     </div>
 
                     <!-- Form Input -->

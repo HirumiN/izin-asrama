@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#2563eb">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
@@ -16,6 +17,7 @@
     <!-- PWA -->
     <link rel="manifest" href="/manifest.json">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -138,6 +140,14 @@
                         Custom Absen
                     </a>
 
+                    <a href="{{ route('admin.holiday-checkins.index') }}" 
+                        class="flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl transition duration-150 {{ Route::is('admin.holiday-checkins.*') ? 'bg-blue-600 text-white shadow-sm glow-blue' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50' }}">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 0 1-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 0 0-3.213-9.193 2.056 2.056 0 0 0-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 0 0-10.026 0 1.106 1.106 0 0 0-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12" />
+                        </svg>
+                        Pulang Liburan
+                    </a>
+
                     <a href="{{ route('admin.profile.edit') }}" 
                         class="flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl transition duration-150 {{ Route::is('admin.profile.edit') ? 'bg-blue-600 text-white shadow-sm glow-blue' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50' }}">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
@@ -156,19 +166,6 @@
                         Dashboard
                     </a>
 
-                    <a href="{{ route('student.notifications.index') }}"
-                       class="flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl transition duration-150 {{ Route::is('student.notifications.*') ? 'bg-blue-600 text-white shadow-sm glow-blue' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50' }}">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" />
-                        </svg>
-                        <span class="flex-1">Notifikasi</span>
-                        @if($unreadNotificationCount > 0)
-                            <span class="min-w-[20px] h-5 px-1.5 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
-                                {{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}
-                            </span>
-                        @endif
-                    </a>
-
                     <a href="{{ route('student.sholat.index') }}" 
                        class="flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl transition duration-150 {{ Route::is('student.sholat.index') ? 'bg-blue-600 text-white shadow-sm glow-blue' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50' }}">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
@@ -183,6 +180,14 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
                         </svg>
                         Absen Kegiatan
+                    </a>
+
+                    <a href="{{ route('student.holiday-checkin.index') }}" 
+                       class="flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl transition duration-150 {{ Route::is('student.holiday-checkin.*') ? 'bg-blue-600 text-white shadow-sm glow-blue' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50' }}">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 0 1-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 0 0-3.213-9.193 2.056 2.056 0 0 0-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 0 0-10.026 0 1.106 1.106 0 0 0-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12" />
+                        </svg>
+                        Pulang Liburan
                     </a>
 
                     <a href="{{ route('student.password.edit') }}" 
@@ -230,26 +235,20 @@
                 <!-- Right Side: User Profile / Info -->
                 <div class="flex items-center gap-3">
                     @if(Auth::user()->role === 'mahasiswa' && Auth::user()->student)
-                        <!-- Tautan Notifikasi In-App -->
-                        <a href="{{ route('student.notifications.index') }}" title="Notifikasi"
+                        <!-- Notifikasi (ikon atas) -->
+                        <a href="{{ route('student.notifications.index') }}" id="notif-bell-btn" title="Notifikasi"
                             class="relative p-2 text-slate-400 hover:text-blue-600 focus:outline-none transition-colors duration-150 cursor-pointer">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5.5 h-5.5">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" />
-                            </svg>
-                            @if($unreadNotificationCount > 0)
-                                <span class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
-                                    {{ $unreadNotificationCount > 9 ? '9+' : $unreadNotificationCount }}
-                                </span>
-                            @endif
-                        </a>
-
-                        <!-- Notification Enable Button -->
-                        <button type="button" id="notif-bell-btn" class="p-2 text-slate-400 hover:text-blue-600 focus:outline-none transition-colors duration-150 relative cursor-pointer" onclick="toggleWebNotifications()">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5.5 h-5.5" id="notif-bell-icon">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" />
                             </svg>
-                            <span id="notif-badge" class="absolute top-1.5 right-1.5 w-2 h-2 bg-amber-500 rounded-full hidden"></span>
-                        </button>
+                            @if($unreadNotificationCount > 0)
+                                <span id="notif-badge" class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                                    {{ $unreadNotificationCount > 9 ? '9+' : $unreadNotificationCount }}
+                                </span>
+                            @else
+                                <span id="notif-badge" class="absolute top-1.5 right-1.5 w-2 h-2 bg-amber-500 rounded-full hidden"></span>
+                            @endif
+                        </a>
                     @endif
 
                     <!-- Profile Dropdown -->
@@ -337,24 +336,7 @@
             </header>
 
             <main class="flex-1 px-4 sm:px-6 lg:px-8 py-8 overflow-y-auto">
-                <!-- Alerts -->
-                @if(session('success'))
-                <div class="mb-6 flex items-center gap-3 p-4 text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl glow-green transition duration-300" id="success-alert">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6 shrink-0 text-emerald-500">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                    </svg>
-                    <span class="text-sm font-semibold">{{ session('success') }}</span>
-                </div>
-                @endif
-
-                @if(session('error'))
-                <div class="mb-6 flex items-center gap-3 p-4 text-rose-800 bg-rose-50 border border-rose-200 rounded-xl glow-red transition duration-300" id="error-alert">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6 shrink-0 text-rose-500">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="m9.75 9.75 4.5 4.5m0-4.5-4.5 4.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                    </svg>
-                    <span class="text-sm font-semibold">{{ session('error') }}</span>
-                </div>
-                @endif
+                @include('partials.flash')
 
                 @yield('content')
             </main>
@@ -494,17 +476,19 @@
             if (Notification.permission === 'granted') {
                 console.log('Notification: Permission already granted on load.');
                 startPollingStatus();
+                subscribeToPush();
             } else if (Notification.permission === 'default') {
                 console.log('Notification: Requesting permission automatically on load...');
                 // Coba minta izin secara otomatis saat pertama kali masuk dashboard
-                Notification.requestPermission().then(permission => {
+                Notification.requestPermission().then(async (permission) => {
                     updateBellUI();
                     if (permission === 'granted') {
                         console.log('Notification: Permission granted automatically on load.');
                         startPollingStatus();
+                        await subscribeToPush();
                         new Notification("Notifikasi Aktif!", {
-                            body: "Anda akan menerima pemberitahuan ketika izin disetujui atau ditolak.",
-                            icon: "https://cdn-icons-png.flaticon.com/512/1827/1827349.png"
+                            body: "Anda akan menerima pemberitahuan ketika ada update izin/kegiatan.",
+                            icon: "/icons/icon-192x192.png"
                         });
                     }
                 });
@@ -528,28 +512,78 @@
 
             if (!('Notification' in window)) {
                 console.log('Notification: Web notifications not supported in this browser.');
-                bellBtn.style.display = 'none';
                 return;
             }
+
+            const hasUnreadCount = badge && badge.textContent.trim() !== '';
 
             if (Notification.permission === 'granted') {
                 bellIcon.classList.remove('text-slate-400', 'text-rose-500');
                 bellIcon.classList.add('text-blue-600');
-                bellIcon.setAttribute('title', 'Notifikasi Aktif');
-                badge.classList.add('hidden');
+                bellBtn.setAttribute('title', 'Notifikasi');
+                if (badge && !hasUnreadCount) badge.classList.add('hidden');
             } else if (Notification.permission === 'denied') {
                 bellIcon.classList.remove('text-blue-600', 'text-slate-400');
                 bellIcon.classList.add('text-rose-500');
-                bellIcon.setAttribute('title', 'Notifikasi Diblokir oleh Browser');
-                badge.classList.remove('hidden');
-                badge.className = 'absolute top-1.5 right-1.5 w-2 h-2 bg-rose-500 rounded-full';
+                bellBtn.setAttribute('title', 'Notifikasi (izin browser diblokir)');
+                if (badge && !hasUnreadCount) {
+                    badge.classList.remove('hidden');
+                    badge.className = 'absolute top-1.5 right-1.5 w-2 h-2 bg-rose-500 rounded-full';
+                }
             } else {
                 // default (prompt)
                 bellIcon.classList.remove('text-blue-600', 'text-rose-500');
                 bellIcon.classList.add('text-slate-400');
-                bellIcon.setAttribute('title', 'Aktifkan Notifikasi Popup');
-                badge.classList.remove('hidden');
-                badge.className = 'absolute top-1.5 right-1.5 w-2 h-2 bg-amber-500 rounded-full animate-ping';
+                bellBtn.setAttribute('title', 'Notifikasi');
+                if (badge && !hasUnreadCount) {
+                    badge.classList.remove('hidden');
+                    badge.className = 'absolute top-1.5 right-1.5 w-2 h-2 bg-amber-500 rounded-full animate-ping';
+                }
+            }
+        }
+
+        function urlBase64ToUint8Array(base64String) {
+            const padding = '='.repeat((4 - base64String.length % 4) % 4);
+            const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+            const rawData = window.atob(base64);
+            const outputArray = new Uint8Array(rawData.length);
+            for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+            return outputArray;
+        }
+
+        async function subscribeToPush() {
+            try {
+                if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+                if (Notification.permission !== 'granted') return;
+
+                const reg = await navigator.serviceWorker.ready;
+                const keyRes = await fetch("{{ route('student.notifications.vapid-public-key', [], false) }}", {
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (!keyRes.ok) return;
+                const { publicKey } = await keyRes.json();
+                if (!publicKey) return;
+
+                let subscription = await reg.pushManager.getSubscription();
+                if (!subscription) {
+                    subscription = await reg.pushManager.subscribe({
+                        userVisibleOnly: true,
+                        applicationServerKey: urlBase64ToUint8Array(publicKey)
+                    });
+                }
+
+                const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+                await fetch("{{ route('student.notifications.subscribe', [], false) }}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrf || ''
+                    },
+                    body: JSON.stringify(subscription)
+                });
+            } catch (e) {
+                console.error('Push subscribe failed:', e);
             }
         }
 
@@ -560,18 +594,20 @@
             }
 
             if (Notification.permission === 'granted') {
+                subscribeToPush();
                 alert('Notifikasi sudah aktif!');
                 return;
             }
 
-            Notification.requestPermission().then(permission => {
+            Notification.requestPermission().then(async (permission) => {
                 updateBellUI();
                 if (permission === 'granted') {
                     console.log('Notification: Permission granted by user click.');
                     startPollingStatus();
+                    await subscribeToPush();
                     new Notification("Notifikasi Aktif!", {
-                        body: "Anda akan menerima pemberitahuan ketika izin disetujui atau ditolak.",
-                        icon: "https://cdn-icons-png.flaticon.com/512/1827/1827349.png"
+                        body: "Anda akan menerima pemberitahuan ketika ada kegiatan/izin baru.",
+                        icon: "/icons/icon-192x192.png"
                     });
                 }
             });

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Exports\PermitsExport;
 use App\Http\Controllers\Controller;
 use App\Models\Permit;
+use App\Services\WebPushService;
 use Carbon\Carbon;
 use Carbon\Constants\UnitValue;
 use Illuminate\Http\Request;
@@ -113,6 +114,21 @@ class PermitController extends Controller
             return back()->with('error', 'Status pengajuan tidak valid untuk disetujui.');
         }
 
+        $permit->load('student.user');
+        $user = $permit->student?->user;
+        if ($user) {
+            try {
+                app(WebPushService::class)->sendToUser($user, [
+                    'title' => 'Izin Disetujui',
+                    'body' => 'Pengajuan izin Anda telah disetujui.',
+                    'url' => route('student.dashboard'),
+                    'tag' => 'permit-'.$permit->id,
+                ]);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         return redirect()->route('admin.dashboard')->with('success', 'Pengajuan izin berhasil disetujui.');
     }
 
@@ -132,6 +148,21 @@ class PermitController extends Controller
 
         if (! $rejected) {
             return back()->with('error', 'Status pengajuan tidak valid untuk ditolak.');
+        }
+
+        $permit->load('student.user');
+        $user = $permit->student?->user;
+        if ($user) {
+            try {
+                app(WebPushService::class)->sendToUser($user, [
+                    'title' => 'Izin Ditolak',
+                    'body' => 'Pengajuan izin Anda ditolak. Cek catatan admin di dashboard.',
+                    'url' => route('student.dashboard'),
+                    'tag' => 'permit-'.$permit->id,
+                ]);
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         return redirect()->route('admin.dashboard')->with('success', 'Pengajuan izin telah ditolak.');
