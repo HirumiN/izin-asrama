@@ -24,7 +24,7 @@ class NotificationController extends Controller
     }
 
     /**
-     * Tandai satu notifikasi sebagai dibaca lalu arahkan ke kegiatan terkait.
+     * Tandai satu notifikasi sebagai dibaca lalu arahkan ke tujuan terkait.
      */
     public function open(string $notification): RedirectResponse
     {
@@ -34,6 +34,11 @@ class NotificationController extends Controller
             ->firstOrFail();
 
         $notification->markAsRead();
+
+        $url = $notification->data['url'] ?? null;
+        if (is_string($url) && $url !== '') {
+            return redirect()->to($url);
+        }
 
         $activityId = $notification->data['activity_id'] ?? null;
         $url = route('student.activities.index');

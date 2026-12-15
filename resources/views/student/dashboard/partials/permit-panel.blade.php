@@ -217,7 +217,7 @@
                         </button>
                         <a href="{{ route('student.holiday-checkin.index') }}"
                             class="flex-1 py-2.5 px-3 text-sm font-bold rounded-lg transition duration-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-center">
-                            Pulang Liburan
+                            Lapor Tiba
                         </a>
                     </div>
 

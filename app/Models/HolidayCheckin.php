@@ -22,11 +22,12 @@ class HolidayCheckin extends Model
 {
     public const STATUS_DI_ASRAMA = 'di_asrama';
 
-    public const STATUS_BERANGKAT = 'berangkat';
-
     public const STATUS_PENDING = 'pending';
 
     public const STATUS_SUDAH_SAMPAI = 'sudah_sampai';
+
+    // Legacy status (dipertahankan untuk kompatibilitas data lama)
+    public const STATUS_BERANGKAT = 'berangkat';
 
     protected function casts(): array
     {
@@ -55,8 +56,7 @@ class HolidayCheckin extends Model
     public function statusLabel(): string
     {
         return match ($this->status) {
-            self::STATUS_DI_ASRAMA => 'Masih di Asrama',
-            self::STATUS_BERANGKAT => 'Berangkat',
+            self::STATUS_DI_ASRAMA, self::STATUS_BERANGKAT => 'Masih di Asrama',
             self::STATUS_PENDING => 'Pending Verifikasi',
             self::STATUS_SUDAH_SAMPAI => 'Sudah Sampai',
             default => ucfirst((string) $this->status),

@@ -27,69 +27,51 @@ class HolidayCheckinController extends Controller
         return view('student.holiday-checkin.index', compact('student', 'window', 'checkin'));
     }
 
-    public function depart(Request $request)
-    {
-        $student = Auth::user()->student;
-        $window = HolidayWindow::active();
-
-        if (! $student) {
-            return back()->with('error', 'Profil mahasiswa tidak ditemukan.');
-        }
-
-        if (! $window) {
-            return back()->with('error', 'Menu pulang liburan belum dibuka oleh admin.');
-        }
-
-        $checkin = HolidayCheckin::firstOrCreate(
-            ['holiday_window_id' => $window->id, 'student_id' => $student->id],
-            ['status' => HolidayCheckin::STATUS_DI_ASRAMA]
-        );
-
-        if ($checkin->status !== HolidayCheckin::STATUS_DI_ASRAMA) {
-            return back()->with('error', 'Status keberangkatan sudah tercatat.');
-        }
-
-        $checkin->update([
-            'status' => HolidayCheckin::STATUS_BERANGKAT,
-            'departed_at' => now(),
-        ]);
-
-        return back()->with('success', 'Status berhasil diperbarui: Anda tercatat berangkat pulang.');
-    }
-
     public function arrive(Request $request)
     {
         $student = Auth::user()->student;
-        $window = HolidayWindow::active();
 
         if (! $student) {
             return back()->with('error', 'Profil mahasiswa tidak ditemukan.');
         }
 
+        $window = HolidayWindow::active();
         if (! $window) {
-            return back()->with('error', 'Menu pulang liburan belum dibuka oleh admin.');
+            // Izinkan kirim ulang jika check-in masih bisa dilaporkan (mis. periode ditutup setelah data dibuat)
+            $checkin = HolidayCheckin::query()
+                ->where('student_id', $student->id)
+                ->whereIn('status', [HolidayCheckin::STATUS_DI_ASRAMA, HolidayCheckin::STATUS_BERANGKAT])
+                ->whereHas('window')
+                ->latest('id')
+                ->first();
+        } else {
+            $checkin = HolidayCheckin::firstOrCreate(
+                ['holiday_window_id' => $window->id, 'student_id' => $student->id],
+                ['status' => HolidayCheckin::STATUS_DI_ASRAMA]
+            );
         }
 
-        $checkin = HolidayCheckin::query()
-            ->where('holiday_window_id', $window->id)
-            ->where('student_id', $student->id)
-            ->first();
-
-        if (! $checkin || $checkin->status !== HolidayCheckin::STATUS_BERANGKAT) {
-            return back()->with('error', 'Anda harus menekan "Berangkat" terlebih dahulu sebelum upload bukti sampai rumah.');
+        if (! $checkin || ! in_array($checkin->status, [HolidayCheckin::STATUS_DI_ASRAMA, HolidayCheckin::STATUS_BERANGKAT], true)) {
+            return back()->with('error', 'Bukti sudah dikirim atau status tidak dapat diubah.');
         }
 
         $request->validate([
             'arrival_photo' => 'required|string|max:'.(int) config('asrama.return_photo.max_base64_length'),
             'arrival_location' => 'required|string|max:500',
         ], [
-            'arrival_photo.required' => 'Foto bukti sampai rumah wajib diambil.',
+            'arrival_photo.required' => 'Foto bukti sampai tujuan wajib diambil.',
             'arrival_photo.max' => 'Ukuran foto terlalu besar. Silakan ambil ulang.',
             'arrival_location.required' => 'Lokasi GPS wajib diizinkan.',
         ]);
 
         $location = $request->input('arrival_location');
-        if (! preg_match('/Lat:\s*([-\d.]+),\s*Lng:\s*([-\d.]+)/i', $location)) {
+        if (! preg_match('/Lat:\s*([-\d.]+),\s*Lng:\s*([-\d.]+)/i', $location, $m)) {
+            return back()->with('error', 'Koordinat GPS tidak valid. Aktifkan GPS dan coba lagi.');
+        }
+
+        $lat = (float) $m[1];
+        $lng = (float) $m[2];
+        if ($lat < -90 || $lat > 90 || $lng < -180 || $lng > 180) {
             return back()->with('error', 'Koordinat GPS tidak valid. Aktifkan GPS dan coba lagi.');
         }
 
@@ -130,14 +112,21 @@ class HolidayCheckinController extends Controller
         $fileName = 'holiday_checkins/'.$checkin->id.'_'.now()->timestamp.'_'.bin2hex(random_bytes(4)).'.'.$extension;
         Storage::disk($disk)->put($fileName, $imageBinary);
 
-        $checkin->update([
-            'status' => HolidayCheckin::STATUS_PENDING,
-            'arrival_photo' => $fileName,
-            'arrival_location' => $location,
-            'arrived_at' => now(),
-        ]);
+        try {
+            $checkin->update([
+                'status' => HolidayCheckin::STATUS_PENDING,
+                'departed_at' => $checkin->departed_at ?? now(),
+                'arrival_photo' => $fileName,
+                'arrival_location' => $location,
+                'arrived_at' => now(),
+                'admin_note' => null,
+            ]);
+        } catch (\Throwable $e) {
+            Storage::disk($disk)->delete($fileName);
+            throw $e;
+        }
 
-        return back()->with('success', 'Bukti sampai rumah berhasil dikirim. Menunggu verifikasi admin.');
+        return back()->with('success', 'Bukti sudah sampai tujuan berhasil dikirim. Menunggu verifikasi admin.');
     }
 
     public function photo(HolidayCheckin $holidayCheckin)

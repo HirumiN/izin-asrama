@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Pulang Liburan')
-@section('page_title', 'Pulang Liburan')
+@section('title', 'Lapor Tiba')
+@section('page_title', 'Lapor Tiba')
 
 @section('content')
 <div class="space-y-6">
@@ -10,7 +10,7 @@
     <div class="p-6 md:p-8 glass-card glow-blue space-y-6">
         <div class="pb-5 border-b border-slate-200">
             <span class="px-3 py-1 bg-blue-50 border border-blue-100 rounded-full text-blue-600 text-xs font-bold uppercase tracking-wider">
-                Bukti Pulang Liburan Semester
+                Bukti Sudah Sampai Tujuan
             </span>
             <h2 class="text-2xl font-bold text-slate-900 mt-3">Check-in Sampai Rumah</h2>
             <p class="text-sm text-slate-500 mt-1">Laporkan keberangkatan dan kirim bukti foto saat sudah sampai rumah. Foto diambil langsung dari kamera (tanpa upload) dengan GPS dan waktu otomatis.</p>
@@ -29,7 +29,7 @@
                     </svg>
                 </div>
                 <h3 class="text-lg font-bold text-slate-800">Menu Belum Tersedia</h3>
-                <p class="text-sm text-slate-500 mt-1">Admin belum membuka periode pulang liburan. Menu ini akan aktif setelah admin membuka akses.</p>
+                <p class="text-sm text-slate-500 mt-1">Admin belum membuka periode lapor tiba. Menu ini akan aktif setelah admin membuka akses.</p>
             </div>
         @elseif(!$isOpen && $status === 'di_asrama')
             <div class="p-6 bg-amber-50 border border-amber-200 rounded-2xl text-center">
@@ -39,13 +39,18 @@
                     </svg>
                 </div>
                 <h3 class="text-lg font-bold text-slate-800">Menu Terkunci</h3>
-                <p class="text-sm text-slate-600 mt-1">Periode <strong>{{ $window->name }}</strong> sedang ditutup. Tunggu admin membuka akses pulang liburan.</p>
+                <p class="text-sm text-slate-600 mt-1">Periode <strong>{{ $window->name }}</strong> sedang ditutup. Tunggu admin membuka akses lapor tiba.</p>
             </div>
         @else
             <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                     <p class="text-xs text-slate-500 font-semibold uppercase tracking-wider">Periode</p>
                     <p class="text-sm font-bold text-slate-800 mt-1">{{ $window->name }}</p>
+                    @if($window->start_date || $window->end_date)
+                        <p class="text-xs text-slate-500 mt-1">
+                            {{ $window->start_date?->translatedFormat('d M Y') ?? '-' }} - {{ $window->end_date?->translatedFormat('d M Y') ?? '-' }}
+                        </p>
+                    @endif
                 </div>
                 <div>
                     @if($isOpen)
@@ -58,14 +63,14 @@
 
             <!-- Status Tracker -->
             @php
+                $displayStatus = $status === 'berangkat' ? 'di_asrama' : $status;
                 $steps = [
                     ['key' => 'di_asrama', 'label' => 'Masih di Asrama'],
-                    ['key' => 'berangkat', 'label' => 'Berangkat'],
                     ['key' => 'pending', 'label' => 'Pending'],
                     ['key' => 'sudah_sampai', 'label' => 'Sudah Sampai'],
                 ];
-                $order = ['di_asrama' => 1, 'berangkat' => 2, 'pending' => 3, 'sudah_sampai' => 4];
-                $currentOrder = $order[$status] ?? 1;
+                $order = ['di_asrama' => 1, 'pending' => 2, 'sudah_sampai' => 3];
+                $currentOrder = $order[$displayStatus] ?? 1;
             @endphp
             <div class="px-2 py-4">
                 <div class="flex items-start">
@@ -73,7 +78,7 @@
                         @php
                             $stepOrder = $order[$step['key']];
                             $done = $currentOrder > $stepOrder;
-                            $current = $status === $step['key'];
+                            $current = $displayStatus === $step['key'];
                         @endphp
                         <div class="flex-1 min-w-0">
                             <div class="flex items-center">
@@ -89,82 +94,85 @@
                 </div>
             </div>
 
-            @if($status === 'di_asrama')
-                <div class="p-6 bg-white border border-slate-200 rounded-2xl space-y-4">
-                    <h3 class="text-lg font-bold text-slate-900">Status: Masih di Asrama</h3>
-                    <p class="text-sm text-slate-600">Jika Anda sudah mulai berangkat pulang, tekan tombol di bawah. Setelah itu Anda bisa mengirim bukti foto saat sudah sampai rumah.</p>
-                    @if($isOpen)
-                        <form action="{{ route('student.holiday-checkin.depart') }}" method="POST">
-                            @csrf
-                            <button type="submit" class="px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-md transition" style="background-color:#2563eb;color:#fff;">
-                                Saya Berangkat Pulang
-                            </button>
-                        </form>
-                    @else
-                        <p class="text-sm font-semibold text-amber-700">Periode sudah ditutup admin, Anda tidak bisa mengubah status.</p>
-                    @endif
-                </div>
-            @elseif($status === 'berangkat')
-                <div class="p-6 bg-white border border-slate-200 rounded-2xl space-y-4">
+            @if($displayStatus === 'di_asrama')
+                <div class="p-6 bg-white border border-slate-200 rounded-2xl space-y-4" id="lapor-tiba-form">
                     <div>
-                        <h3 class="text-lg font-bold text-slate-900">Status: Berangkat</h3>
-                        <p class="text-sm text-slate-600 mt-1">Berangkat tercatat: <strong>{{ $checkin->departed_at?->translatedFormat('d F Y, H:i') }} WIB</strong></p>
+                        <h3 class="text-lg font-bold text-slate-900">Status: Masih di Asrama</h3>
+                        <p class="text-sm text-slate-600 mt-1">Jika Anda sudah sampai tujuan, langsung kirim bukti di bawah ini.</p>
                     </div>
 
-                    @if($isOpen)
+                    @if($checkin?->admin_note)
+                        <div class="p-4 bg-rose-50 border border-rose-100 rounded-xl text-sm text-rose-800">
+                            <p class="font-bold">Bukti sebelumnya ditolak admin.</p>
+                            <p class="mt-1">Catatan: {{ $checkin->admin_note }}</p>
+                            <p class="mt-1 text-rose-700">Silakan ambil dan kirim ulang bukti yang jelas.</p>
+                        </div>
+                    @endif
+
+                    @if(!$isOpen && !$checkin)
+                        <p class="text-sm font-semibold text-amber-700">Periode sudah ditutup admin, Anda belum bisa mengirim bukti.</p>
+                    @else
+                        @if(!$isOpen)
+                            <div class="p-4 bg-amber-50 border border-amber-100 rounded-xl text-sm text-amber-800 font-medium">
+                                Periode sudah ditutup admin, tetapi Anda masih bisa mengirim bukti untuk menyelesaikan pelaporan ini.
+                            </div>
+                        @endif
+
                         <div class="border-t border-slate-100 pt-5 space-y-4">
                             <div>
-                                <h4 class="text-base font-bold text-slate-900">Kirim Bukti Sudah Sampai Rumah</h4>
-                                <p class="text-sm text-slate-500 mt-1">Ambil foto langsung dari kamera. GPS dan waktu akan ditempel otomatis pada foto.</p>
+                                <h4 class="text-base font-bold text-slate-900">Lapor Tiba</h4>
+                                <p class="text-sm text-slate-500 mt-1">Tekan tombol di bawah saat Anda sudah sampai tujuan untuk mengisi bukti foto dan GPS.</p>
                             </div>
 
-                            <div id="gps-status" class="p-3 rounded-xl border flex items-center gap-2.5 text-sm font-semibold transition duration-150 bg-amber-50 border-amber-100 text-amber-800">
-                                <span class="relative flex h-2 w-2">
-                                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                                    <span class="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
-                                </span>
-                                <span id="gps-text">Mencari lokasi GPS...</span>
-                            </div>
-                            <p class="text-[11px] text-slate-500 -mt-2">Catatan: nama desa/kabupaten dari GPS bersifat perkiraan (sekitar lokasi), bukan alamat pasti.</p>
+                            <button type="button" id="btn-open-arrival-form" onclick="openArrivalForm()" class="px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-md transition" style="background-color:#2563eb;color:#fff;">
+                                Lapor Tiba
+                            </button>
 
-                            <div class="relative w-full max-w-xl aspect-video rounded-2xl bg-black overflow-hidden shadow-inner border border-slate-200">
-                                <video id="webcam-preview" autoplay playsinline class="w-full h-full object-cover"></video>
-                                <canvas id="photo-canvas" class="hidden"></canvas>
-                                <img id="captured-preview" class="hidden w-full h-full object-cover" alt="Captured Preview">
-                                <div id="camera-loading" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-900 text-white gap-2">
-                                    <svg class="animate-spin h-8 w-8 text-blue-500" fill="none" viewBox="0 0 24 24">
-                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                    </svg>
-                                    <span class="text-xs font-semibold text-slate-300">Memulai kamera...</span>
+                            <div id="arrival-form-wrap" class="hidden space-y-4">
+                                <div id="gps-status" class="p-3 rounded-xl border flex items-center gap-2.5 text-sm font-semibold transition duration-150 bg-amber-50 border-amber-100 text-amber-800">
+                                    <span class="relative flex h-2 w-2">
+                                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                                        <span class="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                                    </span>
+                                    <span id="gps-text">Mencari lokasi GPS...</span>
                                 </div>
-                            </div>
+                                <p class="text-[11px] text-slate-500 -mt-2">Catatan: nama desa/kabupaten dari GPS bersifat perkiraan (sekitar lokasi), bukan alamat pasti.</p>
 
-                            <form id="arrival-form" action="{{ route('student.holiday-checkin.arrive') }}" method="POST" class="space-y-3">
-                                @csrf
-                                <input type="hidden" name="arrival_photo" id="input-arrival-photo">
-                                <input type="hidden" name="arrival_location" id="input-arrival-location">
-                                <div class="flex flex-wrap items-center gap-3">
-                                    <button type="button" id="btn-capture" onclick="capturePhoto()" class="px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-md transition disabled:opacity-50 disabled:cursor-not-allowed" style="background-color:#2563eb;color:#fff;" disabled>
-                                        Ambil Foto
-                                    </button>
-                                    <button type="button" id="btn-retake" onclick="retakePhoto()" class="hidden px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl text-sm font-bold transition">
-                                        Foto Ulang
-                                    </button>
-                                    <button type="submit" id="btn-submit" class="hidden px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-md transition" style="background-color:#059669;color:#fff;">
-                                        Kirim Bukti Sampai Rumah
-                                    </button>
+                                <div class="relative w-full max-w-xl aspect-video rounded-2xl bg-black overflow-hidden shadow-inner border border-slate-200">
+                                    <video id="webcam-preview" autoplay playsinline class="w-full h-full object-cover"></video>
+                                    <canvas id="photo-canvas" class="hidden"></canvas>
+                                    <img id="captured-preview" class="hidden w-full h-full object-cover" alt="Captured Preview">
+                                    <div id="camera-loading" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-900 text-white gap-2">
+                                        <svg class="animate-spin h-8 w-8 text-blue-500" fill="none" viewBox="0 0 24 24">
+                                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                        </svg>
+                                        <span class="text-xs font-semibold text-slate-300">Memulai kamera...</span>
+                                    </div>
                                 </div>
-                                <p class="text-xs text-slate-500">*Tidak bisa upload file. Foto harus diambil langsung dari kamera.</p>
-                            </form>
-                        </div>
-                    @else
-                        <div class="p-4 bg-amber-50 border border-amber-100 rounded-xl text-sm text-amber-800 font-medium">
-                            Periode sudah ditutup admin. Anda tidak bisa mengirim bukti saat ini.
+
+                                <form id="arrival-form" action="{{ route('student.holiday-checkin.arrive') }}" method="POST" class="space-y-3">
+                                    @csrf
+                                    <input type="hidden" name="arrival_photo" id="input-arrival-photo">
+                                    <input type="hidden" name="arrival_location" id="input-arrival-location">
+                                    <div class="flex flex-wrap items-center gap-3">
+                                        <button type="button" id="btn-capture" onclick="capturePhoto()" class="px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-md transition disabled:opacity-50 disabled:cursor-not-allowed" style="background-color:#2563eb;color:#fff;" disabled>
+                                            Ambil Foto
+                                        </button>
+                                        <button type="button" id="btn-retake" onclick="retakePhoto()" class="hidden px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl text-sm font-bold transition">
+                                            Foto Ulang
+                                        </button>
+                                        <button type="submit" id="btn-submit" class="hidden px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-md transition" style="background-color:#059669;color:#fff;">
+                                            Kirim Bukti Sudah Sampai Tujuan
+                                        </button>
+                                    </div>
+                                    <p class="text-xs text-slate-500">*Tidak bisa upload file. Foto harus diambil langsung dari kamera.</p>
+                                </form>
+                            </div>
                         </div>
                     @endif
                 </div>
-            @elseif($status === 'pending')
+            @elseif($displayStatus === 'pending')
                 <div class="p-6 bg-white border border-slate-200 rounded-2xl space-y-4">
                     <h3 class="text-lg font-bold text-slate-900">Status: Pending Verifikasi</h3>
                     <p class="text-sm text-slate-600">Bukti sudah dikirim pada <strong>{{ $checkin->arrived_at?->translatedFormat('d F Y, H:i') }} WIB</strong>. Menunggu admin memverifikasi.</p>
@@ -181,23 +189,22 @@
                     @if($checkin->arrival_photo)
                         <div>
                             <p class="text-xs text-slate-500 font-semibold uppercase tracking-wider mb-2">Foto Bukti</p>
-                            <img src="{{ route('student.holiday-checkin.photo', $checkin) }}" alt="Bukti sampai rumah" class="max-w-sm w-full rounded-xl border border-slate-200 shadow-sm">
+                            <img src="{{ route('student.holiday-checkin.photo', $checkin) }}" alt="Bukti sampai tujuan" class="max-w-sm w-full rounded-xl border border-slate-200 shadow-sm">
                         </div>
                     @endif
                 </div>
-            @elseif($status === 'sudah_sampai')
+            @elseif($displayStatus === 'sudah_sampai')
                 <div class="p-6 bg-emerald-50 border border-emerald-200 rounded-2xl space-y-4">
                     <h3 class="text-lg font-bold text-emerald-900">Status: Sudah Sampai (Terverifikasi)</h3>
-                    <p class="text-sm text-emerald-800">Bukti pulang liburan Anda sudah diverifikasi admin.</p>
+                    <p class="text-sm text-emerald-800">Bukti lapor tiba Anda sudah diverifikasi admin.</p>
                     <div class="text-sm text-emerald-900 space-y-1">
-                        <p><span class="font-semibold">Berangkat:</span> {{ $checkin->departed_at?->translatedFormat('d F Y, H:i') }} WIB</p>
                         <p><span class="font-semibold">Lapor sampai:</span> {{ $checkin->arrived_at?->translatedFormat('d F Y, H:i') }} WIB</p>
                         <p><span class="font-semibold">Diverifikasi:</span> {{ $checkin->verified_at?->translatedFormat('d F Y, H:i') }} WIB</p>
                     </div>
                     @if($checkin->arrival_photo)
                         <div>
                             <p class="text-xs text-emerald-800 font-semibold uppercase tracking-wider mb-2">Foto Bukti</p>
-                            <img src="{{ route('student.holiday-checkin.photo', $checkin) }}" alt="Bukti sampai rumah" class="max-w-sm w-full rounded-xl border border-emerald-200 shadow-sm">
+                            <img src="{{ route('student.holiday-checkin.photo', $checkin) }}" alt="Bukti sampai tujuan" class="max-w-sm w-full rounded-xl border border-emerald-200 shadow-sm">
                         </div>
                     @endif
                 </div>
@@ -206,7 +213,7 @@
     </div>
 </div>
 
-@if($window && $window->is_open && ($checkin?->status === \App\Models\HolidayCheckin::STATUS_BERANGKAT))
+@if($window && in_array($checkin?->status ?? 'di_asrama', ['di_asrama', 'berangkat']) && ($window->is_open || $checkin))
 <script>
     let webcamStream = null;
     let gpsReady = false;
@@ -323,7 +330,7 @@
         const name = @js($student->user->name ?? '-');
         const nim = @js($student->nim ?? '-');
         ctx.font = `bold ${fontLarge}px Arial, sans-serif`;
-        ctx.fillText(`${name} (${nim}) - BUKTI SAMPAI RUMAH`, padding, canvas.height - barHeight + padding * 0.8);
+        ctx.fillText(`${name} (${nim}) - BUKTI SAMPAI TUJUAN`, padding, canvas.height - barHeight + padding * 0.8);
 
         ctx.font = `${fontSmall}px Arial, sans-serif`;
         const now = new Date();
@@ -379,8 +386,18 @@
         if (!loc || loc.includes('ditolak') || loc.includes('tidak')) { e.preventDefault(); alert('GPS harus aktif.'); return; }
     });
 
-    startGps();
-    startCamera();
+    let arrivalFormOpened = false;
+    window.openArrivalForm = function() {
+        if (arrivalFormOpened) return;
+        arrivalFormOpened = true;
+        const wrap = document.getElementById('arrival-form-wrap');
+        const btn = document.getElementById('btn-open-arrival-form');
+        if (wrap) wrap.classList.remove('hidden');
+        if (btn) btn.classList.add('hidden');
+        startGps();
+        startCamera();
+        wrap?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
 </script>
 @endif
 @endsection

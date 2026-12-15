@@ -6,11 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Models\HolidayCheckin;
 use App\Models\HolidayWindow;
 use App\Models\Student;
+use App\Notifications\HolidayCheckinRejected;
+use App\Notifications\HolidayCheckinVerified;
+use App\Services\WebPushService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class HolidayCheckinController extends Controller
 {
@@ -25,7 +30,6 @@ class HolidayCheckinController extends Controller
         $stats = [
             'total' => 0,
             'di_asrama' => 0,
-            'berangkat' => 0,
             'pending' => 0,
             'sudah_sampai' => 0,
         ];
@@ -49,8 +53,7 @@ class HolidayCheckinController extends Controller
             });
 
             $stats['total'] = $allStudents->count();
-            $stats['di_asrama'] = $allRows->where('status', HolidayCheckin::STATUS_DI_ASRAMA)->count();
-            $stats['berangkat'] = $allRows->where('status', HolidayCheckin::STATUS_BERANGKAT)->count();
+            $stats['di_asrama'] = $allRows->whereIn('status', [HolidayCheckin::STATUS_DI_ASRAMA, HolidayCheckin::STATUS_BERANGKAT])->count();
             $stats['pending'] = $allRows->where('status', HolidayCheckin::STATUS_PENDING)->count();
             $stats['sudah_sampai'] = $allRows->where('status', HolidayCheckin::STATUS_SUDAH_SAMPAI)->count();
 
@@ -68,7 +71,12 @@ class HolidayCheckinController extends Controller
             }
 
             if ($request->filled('status')) {
-                $filtered = $filtered->where('status', $request->status);
+                $statusFilter = $request->status;
+                if ($statusFilter === HolidayCheckin::STATUS_DI_ASRAMA) {
+                    $filtered = $filtered->whereIn('status', [HolidayCheckin::STATUS_DI_ASRAMA, HolidayCheckin::STATUS_BERANGKAT]);
+                } else {
+                    $filtered = $filtered->where('status', $statusFilter);
+                }
             }
 
             $filtered = $filtered->sortBy(fn ($row) => $row->student->user->name ?? '')->values();
@@ -105,6 +113,15 @@ class HolidayCheckinController extends Controller
 
         $start = Carbon::parse($validated['start_date']);
         $end = Carbon::parse($validated['end_date']);
+
+        $overlap = HolidayWindow::query()
+            ->whereDate('start_date', '<=', $end->toDateString())
+            ->whereDate('end_date', '>=', $start->toDateString())
+            ->exists();
+        if ($overlap) {
+            return back()->with('error', 'Periode libur bertabrakan dengan periode yang sudah ada. Periksa tanggal mulai/selesai.');
+        }
+
         $name = 'Libur '.$start->translatedFormat('d M Y').' - '.$end->translatedFormat('d M Y');
 
         HolidayWindow::create([
@@ -115,7 +132,7 @@ class HolidayCheckinController extends Controller
             'created_by' => Auth::id(),
         ]);
 
-        return back()->with('success', 'Periode pulang liburan berhasil dibuat.');
+        return back()->with('success', 'Periode lapor tiba berhasil dibuat.');
     }
 
     private function normalizeDateInput(mixed $value): mixed
@@ -145,7 +162,7 @@ class HolidayCheckinController extends Controller
             'closed_at' => null,
         ]);
 
-        return back()->with('success', "Periode \"{$holidayWindow->name}\" dibuka. Mahasiswa sekarang bisa mengisi menu pulang liburan.");
+        return back()->with('success', "Periode \"{$holidayWindow->name}\" dibuka. Mahasiswa sekarang bisa mengisi menu lapor tiba.");
     }
 
     public function closeWindow(HolidayWindow $holidayWindow)
@@ -155,7 +172,7 @@ class HolidayCheckinController extends Controller
             'closed_at' => now(),
         ]);
 
-        return back()->with('success', "Periode \"{$holidayWindow->name}\" ditutup.");
+        return back()->with('success', "Periode \"{$holidayWindow->name}\" ditutup. Mahasiswa yang masih perlu melapor tetap bisa mengirim bukti selama data check-in masih terbuka.");
     }
 
     public function destroyWindow(HolidayWindow $holidayWindow)
@@ -185,7 +202,14 @@ class HolidayCheckinController extends Controller
             'verified_at' => now(),
         ]);
 
-        return back()->with('success', 'Bukti pulang liburan berhasil diverifikasi.');
+        $this->notifyStudent($holidayCheckin, new HolidayCheckinVerified($holidayCheckin), [
+            'title' => 'Bukti Lapor Tiba Diverifikasi',
+            'body' => 'Bukti sampai rumah Anda sudah diverifikasi admin.',
+            'url' => route('student.holiday-checkin.index'),
+            'tag' => 'holiday-checkin-'.$holidayCheckin->id,
+        ]);
+
+        return back()->with('success', 'Bukti lapor tiba berhasil diverifikasi.');
     }
 
     public function reject(Request $request, HolidayCheckin $holidayCheckin)
@@ -193,6 +217,13 @@ class HolidayCheckinController extends Controller
         if ($holidayCheckin->status !== HolidayCheckin::STATUS_PENDING) {
             return back()->with('error', 'Hanya data berstatus pending yang bisa ditolak.');
         }
+
+        $validated = $request->validate([
+            'admin_note' => 'nullable|string|max:500',
+        ]);
+
+        $note = isset($validated['admin_note']) ? trim((string) $validated['admin_note']) : null;
+        $note = $note === '' ? null : $note;
 
         if ($holidayCheckin->arrival_photo) {
             $disk = config('asrama.return_photo.disk', 'local');
@@ -202,8 +233,8 @@ class HolidayCheckinController extends Controller
         }
 
         $holidayCheckin->update([
-            'status' => HolidayCheckin::STATUS_BERANGKAT,
-            'admin_note' => $request->input('admin_note'),
+            'status' => HolidayCheckin::STATUS_DI_ASRAMA,
+            'admin_note' => $note,
             'arrival_photo' => null,
             'arrival_location' => null,
             'arrived_at' => null,
@@ -211,7 +242,93 @@ class HolidayCheckinController extends Controller
             'verified_at' => null,
         ]);
 
+        $this->notifyStudent($holidayCheckin, new HolidayCheckinRejected($holidayCheckin, $note), [
+            'title' => 'Bukti Lapor Tiba Ditolak',
+            'body' => $note ? 'Bukti ditolak: '.$note : 'Bukti sampai rumah Anda ditolak. Silakan kirim ulang.',
+            'url' => route('student.holiday-checkin.index'),
+            'tag' => 'holiday-checkin-'.$holidayCheckin->id,
+        ]);
+
         return back()->with('success', 'Bukti ditolak. Mahasiswa diminta mengirim ulang.');
+    }
+
+    public function reset(HolidayCheckin $holidayCheckin)
+    {
+        if ($holidayCheckin->arrival_photo) {
+            $disk = config('asrama.return_photo.disk', 'local');
+            if (Storage::disk($disk)->exists($holidayCheckin->arrival_photo)) {
+                Storage::disk($disk)->delete($holidayCheckin->arrival_photo);
+            }
+        }
+
+        $holidayCheckin->update([
+            'status' => HolidayCheckin::STATUS_DI_ASRAMA,
+            'departed_at' => null,
+            'arrival_photo' => null,
+            'arrival_location' => null,
+            'arrived_at' => null,
+            'verified_by' => null,
+            'verified_at' => null,
+            'admin_note' => null,
+        ]);
+
+        return back()->with('success', 'Status check-in mahasiswa direset ke "Masih di Asrama".');
+    }
+
+    public function exportCsv(Request $request): StreamedResponse
+    {
+        $windowId = $request->integer('window_id');
+        $window = $windowId ? HolidayWindow::find($windowId) : (HolidayWindow::active() ?? HolidayWindow::query()->latest()->first());
+
+        $fileName = 'rekap-lapor-tiba-'.now()->format('Ymd-His').'.csv';
+
+        $headers = [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"{$fileName}\"",
+        ];
+
+        $callback = function () use ($window) {
+            $handle = fopen('php://output', 'w');
+            // BOM for Excel UTF-8
+            fwrite($handle, "\xEF\xBB\xBF");
+            fputcsv($handle, ['Periode', 'Nama', 'NIM', 'Kamar', 'Status', 'Berangkat', 'Lapor Sampai', 'Lokasi', 'Diverifikasi Pada', 'Catatan Admin']);
+
+            if (! $window) {
+                fclose($handle);
+                return;
+            }
+
+            $checkins = HolidayCheckin::query()
+                ->where('holiday_window_id', $window->id)
+                ->get()
+                ->keyBy('student_id');
+
+            Student::with('user')->orderBy('id')->chunk(200, function ($students) use ($handle, $checkins, $window) {
+                foreach ($students as $student) {
+                    $c = $checkins->get($student->id);
+                    $status = $c?->status ?? HolidayCheckin::STATUS_DI_ASRAMA;
+                    if ($status === HolidayCheckin::STATUS_BERANGKAT) {
+                        $status = HolidayCheckin::STATUS_DI_ASRAMA;
+                    }
+                    fputcsv($handle, [
+                        $window->name,
+                        $student->user->name ?? '-',
+                        $student->nim,
+                        $student->dorm_room,
+                        $status,
+                        optional($c?->departed_at)->format('Y-m-d H:i:s'),
+                        optional($c?->arrived_at)->format('Y-m-d H:i:s'),
+                        $c?->arrival_location,
+                        optional($c?->verified_at)->format('Y-m-d H:i:s'),
+                        $c?->admin_note,
+                    ]);
+                }
+            });
+
+            fclose($handle);
+        };
+
+        return response()->stream($callback, 200, $headers);
     }
 
     public function photo(HolidayCheckin $holidayCheckin)
@@ -226,5 +343,26 @@ class HolidayCheckinController extends Controller
         }
 
         return Storage::disk($disk)->response($holidayCheckin->arrival_photo);
+    }
+
+    private function notifyStudent(HolidayCheckin $holidayCheckin, object $notification, array $pushPayload): void
+    {
+        $holidayCheckin->loadMissing('student.user', 'window');
+        $user = $holidayCheckin->student?->user;
+        if (! $user) {
+            return;
+        }
+
+        try {
+            Notification::send($user, $notification);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        try {
+            app(WebPushService::class)->sendToUser($user, $pushPayload);
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 }

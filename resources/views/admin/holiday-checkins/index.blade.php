@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Pulang Liburan')
-@section('page_title', 'Pulang Liburan')
+@section('title', 'Lapor Tiba')
+@section('page_title', 'Lapor Tiba')
 
 @section('content')
 <div class="space-y-6">
@@ -11,8 +11,8 @@
         <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
             <div>
                 <span class="px-3 py-1 bg-blue-50 border border-blue-100 rounded-full text-blue-600 text-xs font-bold uppercase tracking-wider">Kontrol Admin</span>
-                <h2 class="text-2xl font-bold text-slate-900 mt-3">Pulang Liburan Semester</h2>
-                <p class="text-sm text-slate-500 mt-1">Buka/tutup periode, pantau status mahasiswa (masih di asrama / berangkat / pending / sudah sampai), dan verifikasi bukti foto + GPS.</p>
+                <h2 class="text-2xl font-bold text-slate-900 mt-3">Lapor Tiba</h2>
+                <p class="text-sm text-slate-500 mt-1">Buka/tutup periode, pantau status mahasiswa (masih di asrama / pending / sudah sampai), dan verifikasi bukti foto + GPS.</p>
             </div>
         </div>
 
@@ -46,7 +46,7 @@
                 @endif
                 @if($selectedWindow)
                     @if($selectedWindow->is_open)
-                        <form action="{{ route('admin.holiday-checkins.windows.close', $selectedWindow) }}" method="POST">
+                        <form action="{{ route('admin.holiday-checkins.windows.close', $selectedWindow) }}" method="POST" onsubmit="return confirm('Tutup periode ini? Mahasiswa tidak bisa mulai pelaporan baru dari periode aktif, tetapi yang masih perlu melapor tetap bisa mengirim bukti.');">
                             @csrf
                             <button type="submit" class="px-3 py-2 text-xs font-bold rounded-lg text-white" style="background-color:#dc2626;color:#fff;">Tutup</button>
                         </form>
@@ -80,7 +80,7 @@
     </div>
 
     @if($selectedWindow)
-        <div class="grid grid-cols-5 gap-2 sm:gap-3">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
             <div class="p-3 sm:p-4 bg-white border border-slate-200 rounded-xl shadow-sm min-w-0">
                 <p class="text-[10px] sm:text-[11px] uppercase tracking-wide text-slate-500 font-semibold truncate">Total</p>
                 <p class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">{{ $stats['total'] }}</p>
@@ -88,10 +88,6 @@
             <div class="p-3 sm:p-4 bg-white border border-slate-200 rounded-xl shadow-sm min-w-0">
                 <p class="text-[10px] sm:text-[11px] uppercase tracking-wide text-slate-500 font-semibold truncate">Di Asrama</p>
                 <p class="text-xl sm:text-2xl font-bold text-slate-700 mt-1">{{ $stats['di_asrama'] }}</p>
-            </div>
-            <div class="p-3 sm:p-4 bg-amber-50 border border-amber-100 rounded-xl shadow-sm min-w-0">
-                <p class="text-[10px] sm:text-[11px] uppercase tracking-wide text-amber-700 font-semibold truncate">Berangkat</p>
-                <p class="text-xl sm:text-2xl font-bold text-amber-700 mt-1">{{ $stats['berangkat'] }}</p>
             </div>
             <div class="p-3 sm:p-4 bg-blue-50 border border-blue-100 rounded-xl shadow-sm min-w-0">
                 <p class="text-[10px] sm:text-[11px] uppercase tracking-wide text-blue-700 font-semibold truncate">Pending</p>
@@ -107,9 +103,16 @@
             <div class="px-6 py-4 border-b border-slate-200 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div class="min-w-0">
                     <h3 class="text-lg font-bold text-slate-900 truncate">Data Check-in: {{ $selectedWindow->name }}</h3>
-                    <p class="text-xs text-slate-500 mt-1">Status default “Masih di Asrama” sampai mahasiswa menekan berangkat.</p>
+                    <p class="text-xs text-slate-500 mt-1">
+                        Status default “Masih di Asrama” sampai mahasiswa mengirim bukti sudah sampai tujuan.
+                        @if($selectedWindow->start_date || $selectedWindow->end_date)
+                            <span class="text-slate-400">•</span>
+                            {{ $selectedWindow->start_date?->format('d M Y') ?? '-' }} - {{ $selectedWindow->end_date?->format('d M Y') ?? '-' }}
+                        @endif
+                    </p>
                 </div>
-                <div class="shrink-0">
+                <div class="shrink-0 flex items-center gap-2">
+                    <a href="{{ route('admin.holiday-checkins.export-csv', ['window_id' => $selectedWindow->id]) }}" class="inline-flex items-center px-3 py-1.5 bg-white border border-slate-200 text-slate-700 text-xs font-semibold rounded-lg hover:bg-slate-50">Export CSV</a>
                     @if($selectedWindow->is_open)
                         <span class="inline-flex items-center px-3 py-1 bg-emerald-50 border border-emerald-100 text-emerald-700 text-xs font-bold rounded-full">Periode Dibuka</span>
                     @else
@@ -126,7 +129,6 @@
                     <select id="hc-status" name="status" class="w-44 shrink-0 px-3.5 py-2.5 bg-white border border-slate-200 rounded-lg text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
                         <option value="" {{ !request('status') ? 'selected' : '' }}>Semua Status</option>
                         <option value="di_asrama" {{ request('status') === 'di_asrama' ? 'selected' : '' }}>Masih di Asrama</option>
-                        <option value="berangkat" {{ request('status') === 'berangkat' ? 'selected' : '' }}>Berangkat</option>
                         <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>Pending</option>
                         <option value="sudah_sampai" {{ request('status') === 'sudah_sampai' ? 'selected' : '' }}>Sudah Sampai</option>
                     </select>
@@ -142,8 +144,8 @@
                             <th class="px-6 py-3.5 whitespace-nowrap">Mahasiswa</th>
                             <th class="px-6 py-3.5 whitespace-nowrap">NIM / Kamar</th>
                             <th class="px-6 py-3.5 whitespace-nowrap">Status</th>
-                            <th class="px-6 py-3.5 whitespace-nowrap">Berangkat</th>
-                            <th class="px-6 py-3.5 whitespace-nowrap">Lapor Sampai</th>
+                            <th class="px-6 py-3.5 whitespace-nowrap">Waktu Lapor</th>
+                            <th class="px-6 py-3.5 whitespace-nowrap">Lokasi</th>
                             <th class="px-6 py-3.5 whitespace-nowrap">Bukti</th>
                             <th class="px-6 py-3.5 whitespace-nowrap text-right">Aksi</th>
                         </tr>
@@ -152,17 +154,15 @@
                         @forelse($rows as $row)
                             @php
                                 $c = $row->checkin;
-                                $status = $row->status;
+                                $status = $row->status === 'berangkat' ? 'di_asrama' : $row->status;
                                 $badge = match($status) {
                                     'di_asrama' => 'bg-slate-100 text-slate-700 border-slate-200',
-                                    'berangkat' => 'bg-amber-50 text-amber-700 border-amber-200',
                                     'pending' => 'bg-blue-50 text-blue-700 border-blue-200',
                                     'sudah_sampai' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
                                     default => 'bg-slate-100 text-slate-700 border-slate-200',
                                 };
                                 $label = match($status) {
                                     'di_asrama' => 'Masih di Asrama',
-                                    'berangkat' => 'Berangkat',
                                     'pending' => 'Pending',
                                     'sudah_sampai' => 'Sudah Sampai',
                                     default => $status,
@@ -177,20 +177,22 @@
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <span class="inline-flex items-center px-2.5 py-1 rounded-full border text-[11px] font-bold {{ $badge }}">{{ $label }}</span>
+                                    @if($c?->admin_note && $status === 'di_asrama')
+                                        <p class="text-[10px] text-rose-600 mt-1 max-w-[180px] truncate" title="Catatan admin: {{ $c->admin_note }}">Ditolak: {{ $c->admin_note }}</p>
+                                    @endif
                                 </td>
-                                <td class="px-6 py-4 text-slate-600 text-xs whitespace-nowrap">{{ $c?->departed_at?->format('d/m/Y H:i') ?? '-' }}</td>
+                                <td class="px-6 py-4 text-slate-600 text-xs whitespace-nowrap">{{ $c?->arrived_at?->format('d/m/Y H:i') ?? '-' }}</td>
                                 <td class="px-6 py-4 text-slate-600 text-xs whitespace-nowrap">
-                                    @if($c?->arrived_at)
+                                    @if($c?->arrival_location)
                                         @php
                                             $loc = $c->arrival_location ?? '';
                                             $addr = '';
                                             if (preg_match('/\(([^)]+)\)\s*$/', $loc, $m)) $addr = $m[1];
                                         @endphp
-                                        <span>{{ $c->arrived_at->format('d/m/Y H:i') }}</span>
                                         @if($addr)
-                                            <span class="text-slate-400 ml-1" title="{{ $loc }}">• {{ $addr }}</span>
-                                        @elseif($c->arrival_location)
-                                            <span class="text-[10px] text-slate-400 ml-1" title="{{ $loc }}">(GPS)</span>
+                                            <span title="{{ $loc }}">{{ $addr }}</span>
+                                        @else
+                                            <span class="text-[10px] text-slate-400" title="{{ $loc }}">GPS</span>
                                         @endif
                                     @else
                                         -
@@ -210,14 +212,26 @@
                                                 @csrf
                                                 <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-bold text-white shadow-sm" style="background-color:#059669;color:#fff;">Verifikasi</button>
                                             </form>
-                                            <form action="{{ route('admin.holiday-checkins.reject', $c) }}" method="POST" onsubmit="return confirm('Tolak bukti ini? Mahasiswa harus kirim ulang.');">
+                                            <form action="{{ route('admin.holiday-checkins.reject', $c) }}" method="POST" class="flex items-center gap-1" onsubmit="return confirm('Tolak bukti ini? Mahasiswa harus kirim ulang.');">
                                                 @csrf
-                                                <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-bold text-white shadow-sm" style="background-color:#dc2626;color:#fff;">Tolak</button>
+                                                <input type="hidden" name="admin_note" value="">
+                                                <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-bold text-white shadow-sm" style="background-color:#dc2626;color:#fff;" onclick="const note = prompt('Catatan penolakan (opsional):', 'Foto/GPS tidak jelas'); if(note === null){ event.preventDefault(); return false; } this.form.querySelector('[name=admin_note]').value = note;">Tolak</button>
                                             </form>
                                         </div>
                                     @elseif($c && $status === 'sudah_sampai')
-                                        <div class="text-right">
+                                        <div class="flex items-center justify-end gap-2">
                                             <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100">Terverifikasi</span>
+                                            <form action="{{ route('admin.holiday-checkins.reset', $c) }}" method="POST" onsubmit="return confirm('Reset status mahasiswa ini ke Masih di Asrama? Data bukti akan dihapus.');">
+                                                @csrf
+                                                <button type="submit" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-200 text-slate-600 bg-white hover:bg-slate-50">Reset</button>
+                                            </form>
+                                        </div>
+                                    @elseif($c && $status === 'di_asrama' && $c->admin_note)
+                                        <div class="flex items-center justify-end gap-2">
+                                            <form action="{{ route('admin.holiday-checkins.reset', $c) }}" method="POST" onsubmit="return confirm('Reset status mahasiswa ini ke Masih di Asrama bersih?');">
+                                                @csrf
+                                                <button type="submit" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-200 text-slate-600 bg-white hover:bg-slate-50">Reset</button>
+                                            </form>
                                         </div>
                                     @else
                                         <div class="text-right text-slate-400 text-xs">-</div>
@@ -240,7 +254,7 @@
             @endif
         </div>
     @else
-        <div class="p-6 glass-card text-sm text-slate-500">Buat periode pulang liburan terlebih dahulu, lalu buka periodenya agar mahasiswa bisa mulai check-in.</div>
+        <div class="p-6 glass-card text-sm text-slate-500">Buat periode lapor tiba terlebih dahulu, lalu buka periodenya agar mahasiswa bisa mulai check-in.</div>
     @endif
 </div>
 

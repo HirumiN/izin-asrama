@@ -49,10 +49,9 @@ Route::middleware(['auth', 'role:mahasiswa'])->prefix('student')->name('student.
     Route::get('/activities', [StudentPermitController::class, 'activityIndex'])->name('activities.index');
     Route::post('/activities/{activity}/attendance', [StudentPermitController::class, 'storeActivityAttendance'])->name('activities.attendance');
 
-    // Rute Pulang Liburan (Bukti Sampai Rumah)
+    // Rute Lapor Tiba (Bukti Sudah Sampai Tujuan)
     Route::get('/holiday-checkin', [StudentHolidayCheckinController::class, 'index'])->name('holiday-checkin.index');
-    Route::post('/holiday-checkin/depart', [StudentHolidayCheckinController::class, 'depart'])->name('holiday-checkin.depart');
-    Route::post('/holiday-checkin/arrive', [StudentHolidayCheckinController::class, 'arrive'])->name('holiday-checkin.arrive');
+    Route::post('/holiday-checkin/arrive', [StudentHolidayCheckinController::class, 'arrive'])->middleware('throttle:10,1')->name('holiday-checkin.arrive');
     Route::get('/holiday-checkin/{holidayCheckin}/photo', [StudentHolidayCheckinController::class, 'photo'])->name('holiday-checkin.photo');
 
     // Rute Ganti Password
@@ -95,14 +94,16 @@ Route::middleware(['auth', 'role:pengelola'])->prefix('admin')->name('admin.')->
     // Monitoring kehadiran (read-only) — mahasiswa absen mandiri dari akun masing-masing
     Route::get('/activities/{activity}/attendance', [ActivityController::class, 'showAttendance'])->name('activities.attendance.show');
 
-    // Rute Pulang Liburan (Bukti Sampai Rumah)
+    // Rute Lapor Tiba (Bukti Sampai Rumah)
     Route::get('/holiday-checkins', [AdminHolidayCheckinController::class, 'index'])->name('holiday-checkins.index');
+    Route::get('/holiday-checkins/export-csv', [AdminHolidayCheckinController::class, 'exportCsv'])->name('holiday-checkins.export-csv');
     Route::post('/holiday-checkins/windows', [AdminHolidayCheckinController::class, 'storeWindow'])->name('holiday-checkins.windows.store');
     Route::post('/holiday-checkins/windows/{holidayWindow}/open', [AdminHolidayCheckinController::class, 'openWindow'])->name('holiday-checkins.windows.open');
     Route::post('/holiday-checkins/windows/{holidayWindow}/close', [AdminHolidayCheckinController::class, 'closeWindow'])->name('holiday-checkins.windows.close');
     Route::delete('/holiday-checkins/windows/{holidayWindow}', [AdminHolidayCheckinController::class, 'destroyWindow'])->name('holiday-checkins.windows.destroy');
     Route::post('/holiday-checkins/{holidayCheckin}/verify', [AdminHolidayCheckinController::class, 'verify'])->name('holiday-checkins.verify');
     Route::post('/holiday-checkins/{holidayCheckin}/reject', [AdminHolidayCheckinController::class, 'reject'])->name('holiday-checkins.reject');
+    Route::post('/holiday-checkins/{holidayCheckin}/reset', [AdminHolidayCheckinController::class, 'reset'])->name('holiday-checkins.reset');
     Route::get('/holiday-checkins/{holidayCheckin}/photo', [AdminHolidayCheckinController::class, 'photo'])->name('holiday-checkins.photo');
 
     // Rute Export CSV
