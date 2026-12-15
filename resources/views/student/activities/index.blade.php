@@ -168,7 +168,7 @@
                     <tbody class="divide-y divide-slate-100 font-medium">
                         @foreach($historyAttendances as $rec)
                             <tr class="hover:bg-slate-50/40 transition duration-150">
-                                <td class="px-5 py-3.5 font-bold text-slate-800 min-w-[150px]">{{ $rec->activity->name }}</td>
+                                <td class="px-5 py-3.5 font-bold text-slate-800 min-w-37.5">{{ $rec->activity->name }}</td>
                                 <td class="px-5 py-3.5 text-xs text-slate-500 whitespace-nowrap">
                                     {{ $rec->activity->date->translatedFormat('d F Y') }}
                                 </td>
@@ -183,7 +183,7 @@
                                         <span class="inline-flex px-2.5 py-1 bg-rose-50 border border-rose-100 text-rose-700 rounded-lg text-[10px] font-bold uppercase tracking-wider">Alpa</span>
                                     @endif
                                 </td>
-                                <td class="px-5 py-3.5 text-xs text-slate-500 min-w-[120px]">{{ $rec->notes ?? '—' }}</td>
+                                <td class="px-5 py-3.5 text-xs text-slate-500 min-w-30">{{ $rec->notes ?? '—' }}</td>
                             </tr>
                         @endforeach
                     </tbody>

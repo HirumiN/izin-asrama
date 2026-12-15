@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 
 class StudentController extends Controller
@@ -64,6 +65,44 @@ class StudentController extends Controller
         });
 
         return redirect()->route('admin.students.index')->with('success', 'Akun mahasiswa baru berhasil dibuat.');
+    }
+
+    public function edit(Student $student)
+    {
+        $student->load('user');
+
+        return view('admin.students.edit', compact('student'));
+    }
+
+    public function update(Request $request, Student $student)
+    {
+        $student->load('user');
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($student->user_id)],
+            'nim' => ['required', 'string', 'max:50', Rule::unique('students', 'nim')->ignore($student->id)],
+            'dorm_room' => 'required|string|max:50',
+            'phone' => 'nullable|string|max:20',
+        ], [
+            'email.unique' => 'Alamat email sudah digunakan.',
+            'nim.unique' => 'NIM sudah terdaftar.',
+        ]);
+
+        DB::transaction(function () use ($student, $validated) {
+            $student->user->update([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+            ]);
+
+            $student->update([
+                'nim' => $validated['nim'],
+                'dorm_room' => $validated['dorm_room'],
+                'phone' => $validated['phone'] ?? null,
+            ]);
+        });
+
+        return redirect()->route('admin.students.index')->with('success', "Biodata mahasiswa {$student->user->name} berhasil diperbarui.");
     }
 
     public function index(Request $request)
